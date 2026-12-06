@@ -4,6 +4,12 @@ All notable changes to this plugin are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.1] — 2026-12-06
+
+### Fixed
+- Decode the Codex hook input as UTF-8 bytes on every platform. Cyrillic tool input, working
+  directories and final messages no longer crash or get misread under a Windows code page.
+
 ## [1.2.0] — 2026-10-06
 
 ### Added

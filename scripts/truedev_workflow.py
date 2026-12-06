@@ -2204,9 +2204,19 @@ def inspect_file(args: argparse.Namespace) -> int:
 
 
 def _read_hook_payload() -> dict[str, Any]:
-    raw = sys.stdin.read(MAX_HOOK_BYTES + 1)
-    if len(raw.encode("utf-8")) > MAX_HOOK_BYTES:
+    # Codex sends UTF-8 JSON. Read bytes: text-mode stdin decodes with the console
+    # code page on Windows (cp1251 and the like) and garbles every non-ASCII payload.
+    stream = getattr(sys.stdin, "buffer", None)
+    if stream is not None:
+        data = stream.read(MAX_HOOK_BYTES + 1)
+    else:
+        data = sys.stdin.read(MAX_HOOK_BYTES + 1).encode("utf-8")
+    if len(data) > MAX_HOOK_BYTES:
         raise WorkflowError(f"hook input exceeds {MAX_HOOK_BYTES} bytes")
+    try:
+        raw = data.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise WorkflowError(f"hook input is not UTF-8: {exc}") from exc
     try:
         payload = json.loads(raw)
     except json.JSONDecodeError as exc:
