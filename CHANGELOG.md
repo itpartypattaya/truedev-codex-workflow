@@ -4,6 +4,44 @@ All notable changes to this plugin are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+- `inspect git-diff` no longer prints a sensitive file whose name is not valid UTF-8. The name was
+  decoded with replacement characters, so the exclusion matched nothing; the diff is now refused.
+- Withheld paths are printed escaped, so a file name with a line break or a terminal control
+  character cannot add lines to the gate evidence.
+- `secret.yaml.`, `secrets.json ` and similar names with a trailing dot or space are recognized as
+  secret stores.
+- Stored text may not contain the Unicode line separators U+0085, U+2028, and U+2029 either.
+- An approval or a compact release is denied while any active workflow state is invalid, like every
+  other mutation. Reading, recovering, and abandoning still work.
+- An open gate now covers submodules of submodules and submodule paths that Git has to quote, such as
+  `vendor/child#hash`. A submodule path that a link leads outside the repository is ignored. A
+  broken state link in an enclosing checkout denies instead of reading as absent.
+- Starting a workflow requires the ignore rules to cover the archived `.json` receipts as well.
+
+### Fixed
+- `abandon` and `recover --rebuild` accept a state file above 1 MiB. Hooks failed closed on it and
+  nothing could clear it.
+- `validate-slices` reports an empty entry in `Depends on: slice-001,` instead of dropping it.
+- `detect` suggests an entry phase only after an unbroken run of existing artifacts. An architecture
+  document without a PRD used to suggest `PLANNING` and so adopt a phase that had no artifact.
+- `detect` reports `python -m unittest` only when the test files define `TestCase` classes. On
+  pytest-style functions that command runs nothing and, before Python 3.12, succeeds.
+- `detect` fills the commands a mixed repository leaves open from its other stacks, so a Go service
+  beside a `package.json` without tests reports `go test ./...` instead of an offer to add Vitest.
+- `--resume` reruns evals after a change to the eval runner itself.
+- Grading works on Python 3.9: publishing the results used an argument that `Path.write_text` gained
+  in 3.10, and failed after the judge had already run.
+
+### Documentation
+- Both READMEs say that hooks see the matched tool calls, not every one, and that the archive holds
+  state receipts, not the finished work.
+- Both READMEs and `SECURITY.md` say which related checkouts an open gate covers, and that an
+  undeclared nested repository is not one of them.
+- The lifecycle skill says how to resume a workflow that was started without a slice file.
+
 ## [1.2.1] — 2026-12-06
 
 ### Fixed

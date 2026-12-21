@@ -303,7 +303,8 @@ def _write_published(path: Path, text: str) -> None:
     Writing it with the platform's line endings left the tree dirty the moment the
     grader finished, which the next run then records as -dirty provenance.
     """
-    path.write_text(text, encoding="utf-8", newline="\n")
+    # Bytes, because Path.write_text takes no `newline` before Python 3.10.
+    path.write_bytes(text.encode("utf-8"))
 
 
 def write_results(benchmark: dict[str, Any], runs: list[dict[str, Any]], judged: dict[str, Any]) -> None:

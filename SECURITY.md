@@ -73,7 +73,9 @@ after the user confirms they compacted the task.
 - The state directory must be a real directory inside the repository. A symlink or Windows
   junction in that path is refused for both reads and writes, and junctions are rejected wherever
   symlinks are.
-- An open gate also covers linked worktrees and enclosing checkouts such as submodules.
+- An open gate also covers linked worktrees, enclosing checkouts, and submodules declared in
+  `.gitmodules`, at any depth. An undeclared repository nested in the tree is not discovered from the
+  outer one.
 - Stored workflow text may not contain line breaks, and status fields are rendered on one line, so
   repository-controlled text cannot forge the status the model reads.
 - Output is written as UTF-8 regardless of the console code page.

@@ -48,6 +48,8 @@ the user's repository.
   it or reject/request revisions to the presented evidence.
 - **continue/resume:** validate state, then recover the task itself from durable artifacts — the
   slice file named by `status`, its acceptance criteria, and the repository documents it points to.
+  A lifecycle started without `--slice` has no slice line: use the `task` line `status` prints, and
+  ask the user when it does not settle the scope.
   The restored summary carries enum values only, never task text, so it tells you where you are and
   never what the work is. Then read only the current section of
   `<SKILL_DIR>/references/steps.md` and continue that step.

@@ -135,6 +135,8 @@ class DetectTests(WorkflowFixture):
         self.assertEqual(workflow.detect_project(self.root)["suggested_entry_phase"], "INPUT_VALIDATION")
         write(self.root / "docs" / "REQUIREMENTS.md", "# R\n")
         self.assertEqual(workflow.detect_project(self.root)["suggested_entry_phase"], "PRD")
+        write(self.root / "docs" / "prd.md", "# PRD\n")
+        self.assertEqual(workflow.detect_project(self.root)["suggested_entry_phase"], "ARCHITECTURE")
         write(self.root / "docs" / "architecture.md", "# A\n")
         self.assertEqual(workflow.detect_project(self.root)["suggested_entry_phase"], "PLANNING")
         write(self.root / "docs" / "plan" / "phase-1.md", "# P\n")
@@ -153,7 +155,11 @@ class DetectTests(WorkflowFixture):
 
     def test_a_python_repository_without_a_manifest_is_still_python(self) -> None:
         write(self.root / "requirements-ci.txt", "ruff==0.15.16\n")
-        write(self.root / "tests" / "test_thing.py", "def test_thing():\n    assert True\n")
+        write(
+            self.root / "tests" / "test_thing.py",
+            "import unittest\n\n\nclass ThingTests(unittest.TestCase):\n"
+            "    def test_thing(self):\n        self.assertTrue(True)\n",
+        )
         result = workflow.detect_project(self.root)
         self.assertEqual(result["stack"], "python")
         self.assertEqual(result["commands"]["lint"], "ruff check .")
