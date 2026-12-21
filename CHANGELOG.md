@@ -32,6 +32,11 @@ versioning follows [Semantic Versioning](https://semver.org/).
 - `detect` fills the commands a mixed repository leaves open from its other stacks, so a Go service
   beside a `package.json` without tests reports `go test ./...` instead of an offer to add Vitest.
 - `--resume` reruns evals after a change to the eval runner itself.
+- `validate_release.py --require-current-evidence` compares the code with the commit the benchmark names
+  instead of trusting any clean-looking SHA under the same version. It fails, naming the files, when
+  the runner, the skills, or the eval inputs changed since, uncommitted edits included, and when the
+  commit is missing or not in the history of `HEAD`. A version bump alone keeps the evidence valid. It
+  is a release step; ordinary CI keeps comparing the version only.
 - Grading works on Python 3.9: publishing the results used an argument that `Path.write_text` gained
   in 3.10, and failed after the judge had already run.
 
@@ -40,6 +45,8 @@ versioning follows [Semantic Versioning](https://semver.org/).
   state receipts, not the finished work.
 - Both READMEs and `SECURITY.md` say which related checkouts an open gate covers, and that an
   undeclared nested repository is not one of them.
+- `AGENTS.md` names the receipts of adopted and skipped gates, which carry no `approved_at`, and the
+  release step.
 - The lifecycle skill says how to resume a workflow that was started without a slice file.
 
 ## [1.2.1] — 2026-12-06

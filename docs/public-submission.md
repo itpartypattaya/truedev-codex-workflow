@@ -84,9 +84,17 @@ python scripts/validate_release.py --require-current-evidence
 python scripts/package_plugin.py --edition directory
 ```
 
-`--require-current-evidence` fails unless `evals/results/benchmark.json` records the version being
-released and a clean checkout that produced it. Rerun the suite whenever the skills or the runner
-change; `--resume` reuses only the runs whose inputs still match.
+`--require-current-evidence` is the release step: run it on the commit being released, in a clone with
+full history, before tagging and before building the ZIP. It fails unless the commit recorded in
+`evals/results/benchmark.json` is a clean one in the history of `HEAD` and nothing the evals depend on
+has changed since, uncommitted edits included. That list is `EVIDENCE_INPUTS` in
+`evals/run_release_evals.py`: the runner, the skills' Markdown, the eval cases, and the eval scripts.
+
+It is not part of CI, where every pull request that changes the code would fail it. There the test
+suite only compares the version, so bump the version first, then run the evals, then commit the
+evidence. Rerun the suite whenever a listed input changes; `--resume` reuses only the runs whose inputs
+still match. A squash merge drops the recorded commit from history, so merge evidence with a merge
+commit.
 
 Upload `dist/truedev-workflow-<version>-directory.zip` as **Skills only** after a fresh install of
 that exact ZIP in Codex has shown both skills loading and `lifecycle status` reporting
@@ -98,7 +106,8 @@ These cannot be proven by repository tests:
 
 - verify the individual identity **Anton Vaskov** in the OpenAI Platform organization settings;
 - use an organization where you are owner or hold **Apps Management Write**;
-- merge the release into `main` so the legal URLs show the current publisher, and tag the version;
+- merge the release into `main` so the legal URLs show the current publisher, run the release step
+  above on that merge commit, and tag the version;
 - install the directory ZIP in a fresh Codex task and run the eight cases from the release SHA;
 - upload the ZIP, resolve **Metadata & Skills** findings (skill scans can take up to two hours);
 - choose country availability, complete the policy attestations, and submit for review;
