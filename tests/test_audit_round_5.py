@@ -563,7 +563,10 @@ class ReviewRoundEightTests(WorkflowFixture):
 
     def test_published_evidence_describes_the_current_release(self) -> None:
         validator = load_release_validator()
-        manifest = validator.validate(require_current_evidence=True)
+        # The version only: whether the code still matches is the release step's question,
+        # and a pull request that changes the code would always fail it.
+        manifest = validator.validate()
+        validator.validate_evidence_is_current(manifest)
         benchmark = json.loads(
             (ROOT / "evals" / "results" / "benchmark.json").read_text(encoding="utf-8")
         )

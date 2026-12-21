@@ -20,6 +20,18 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 EVALS_PATH = ROOT / "evals" / "plugin" / "evals.json"
 DEFAULT_WORKSPACE = ROOT / "evals" / "workspace" / "iteration-1"
+# What the with-skill run reads, as globs relative to the repository root.
+SKILL_INPUTS = ("scripts/truedev_workflow.py", "skills/**/*.md")
+# Everything a published result depends on. `validate_release.py --require-current-evidence`
+# compares these with the commit the evidence names. The manifest, the changelog and the
+# readmes are left out on purpose: no eval reads them, so a version bump changes nothing.
+EVIDENCE_INPUTS = (
+    *SKILL_INPUTS,
+    "evals/plugin/evals.json",
+    "evals/run_release_evals.py",
+    "evals/grade_release_evals.py",
+    "evals/grading-schema.json",
+)
 
 
 def codex_command() -> list[str]:
@@ -185,11 +197,7 @@ def input_fingerprint(item: dict[str, Any], configuration: str) -> str:
     digest.update(Path(__file__).read_bytes())
     if configuration != "with_skill":
         return digest.hexdigest()
-    sources = [ROOT / "scripts" / "truedev_workflow.py"]
-    for skill in sorted((ROOT / "skills").iterdir()):
-        if skill.is_dir():
-            sources.extend(sorted(skill.rglob("*.md")))
-    for source in sources:
+    for source in [path for pattern in SKILL_INPUTS for path in sorted(ROOT.glob(pattern))]:
         try:
             digest.update(source.read_bytes())
         except OSError:

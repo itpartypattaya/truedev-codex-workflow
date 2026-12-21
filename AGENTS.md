@@ -18,6 +18,16 @@ python <skill-creator>/scripts/quick_validate.py skills/project-init
 git diff --check
 ```
 
+Before tagging a version or building a ZIP for upload, also run the release step on the commit being
+released, in a clone with full history:
+
+```text
+python scripts/validate_release.py --require-current-evidence
+```
+
+It fails when the published eval evidence was made on other code. Rerunning the evals is paid, so ask
+the owner first; never edit `evals/results/` by hand. An ordinary code change does not need this step.
+
 Live Codex hook behavior requires a fresh-session installation smoke test; do not report it as passed
 from unit tests alone.
 
@@ -26,7 +36,10 @@ from unit tests alone.
 - Do not edit workflow state directly; use `scripts/truedev_workflow.py`.
 - If an active state file exists but is invalid, matched mutation tools fail closed.
 - Never inject free-form state or task text as developer context.
-- Keep approval transitions ordered and recorded; completed user gates require `approved_at`.
+- Keep approval transitions ordered and recorded. A completed user gate requires `approved_at` and one
+  matching `approve` receipt, with two exceptions that carry their own receipt and no `approved_at`:
+  a project-init phase adopted from existing artifacts (`outcome: pre_existing`, one `adopt` receipt)
+  and a skipped COMPONENTS step (`outcome: not_applicable`, one `skip` receipt).
 - Keep Git actions explicit. Do not add automatic pull, stage-all, push, merge, reset, branch deletion,
   or worktree removal.
 - Do not hardcode a language, package manager, frontend framework, test framework, or default branch.

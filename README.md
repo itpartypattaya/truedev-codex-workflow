@@ -349,6 +349,10 @@ skill, and gates both skills to Codex in their `agents/openai.yaml`. Both ZIPs d
 screenshots, and repository-only docs. A skills-only submission must not declare
 `interface.screenshots`; the review images in `docs/images/` are separate submission assets.
 
+Before a release, `python scripts/validate_release.py --require-current-evidence` also checks that the
+published benchmark was made on the code being released. It fails between releases, whenever the code
+has moved on from the last eval run.
+
 ## Publishing
 
 The publisher checklist, five positive and three negative review cases, the listing copy, and the

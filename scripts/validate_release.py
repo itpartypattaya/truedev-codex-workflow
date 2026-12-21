@@ -7,6 +7,7 @@ import argparse
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from typing import Any
@@ -14,6 +15,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")
+FULL_SHA = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 PUBLIC_FILES = ("PRIVACY.md", "TERMS.md", "SUPPORT.md", "SECURITY.md", "LICENSE")
 IMAGE_FIELDS = ("composerIcon", "logo", "logoDark")
@@ -204,7 +206,8 @@ def validate_evidence_is_current(manifest: dict[str, Any]) -> None:
     """Refuse to present benchmark results that describe a different release.
 
     The published results carry no provenance until 1.1.8, so a run from an older
-    tree looked exactly like a fresh one.
+    tree looked exactly like a fresh one. The test suite runs this in ordinary CI; the
+    release step compares the code itself in validate_evidence_matches_code.
     """
     benchmark = load_json(ROOT / "evals" / "results" / "benchmark.json")
     metadata = benchmark.get("metadata")
@@ -226,6 +229,66 @@ def validate_evidence_is_current(manifest: dict[str, Any]) -> None:
         not commit.endswith("-dirty"),
         f"benchmark evidence was produced from a modified working tree ({commit}); "
         "rerun the eval suite from a clean checkout of the release SHA",
+    )
+
+
+def _git(*args: str) -> subprocess.CompletedProcess[str]:
+    try:
+        return subprocess.run(
+            ["git", "-C", str(ROOT), *args],
+            check=False, capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+    except OSError as exc:
+        raise ReleaseValidationError(f"cannot check the benchmark evidence without Git: {exc}") from exc
+
+
+def validate_evidence_matches_code() -> None:
+    """Refuse to release code that the benchmark was not run on.
+
+    Compares the files themselves, so it needs no version check: a version bump leaves
+    the evidence valid, and a code change under the same version does not. A release step
+    rather than part of every validation, because the evals are paid and a pull request
+    that changes the code cannot carry new evidence yet.
+    """
+    metadata = load_json(ROOT / "evals" / "results" / "benchmark.json").get("metadata")
+    commit = metadata.get("source_commit") if isinstance(metadata, dict) else None
+    rerun = "rerun the eval suite from a clean checkout of the release commit"
+    require(
+        isinstance(commit, str) and FULL_SHA.fullmatch(commit) is not None,
+        f"benchmark evidence must name the one clean commit it was made on, not {commit!r}; {rerun}",
+    )
+    assert isinstance(commit, str)
+    history = (
+        "Fetch the full history (`git fetch --unshallow` in a shallow clone, otherwise "
+        f"`git fetch origin`) and check again; if that does not help, {rerun}"
+    )
+    require(
+        _git("cat-file", "-e", f"{commit}^{{commit}}").returncode == 0,
+        f"benchmark evidence was made on {commit}, which this checkout does not have. {history}",
+    )
+    require(
+        _git("merge-base", "--is-ancestor", commit, "HEAD").returncode == 0,
+        f"benchmark evidence was made on {commit}, which is not part of the history of HEAD. {history}",
+    )
+    # The runner owns the list, so --resume and this check agree on what an eval reads.
+    sys.path.insert(0, str(ROOT / "evals"))
+    from run_release_evals import EVIDENCE_INPUTS
+
+    inputs = [f":(glob){pattern}" for pattern in EVIDENCE_INPUTS]
+    changed: set[str] = set()
+    # The first covers commits, the index and the working tree; the second, files Git
+    # does not track yet.
+    for command in (
+        ("diff", "--name-only", "--no-renames", "-z", commit, "--", *inputs),
+        ("ls-files", "--others", "--exclude-standard", "-z", "--", *inputs),
+    ):
+        result = _git(*command)
+        require(result.returncode == 0, f"cannot compare the code with {commit}: {result.stderr.strip()}")
+        changed.update(name for name in result.stdout.split("\0") if name)
+    require(
+        not changed,
+        f"benchmark evidence was made on {commit}, and what the evals depend on has changed "
+        f"since: {', '.join(sorted(changed))}; {rerun}",
     )
 
 
@@ -275,7 +338,7 @@ def validate(root: Path = ROOT, *, require_current_evidence: bool = False) -> di
     validate_evals()
     validate_no_legacy_host_text()
     if require_current_evidence:
-        validate_evidence_is_current(manifest)
+        validate_evidence_matches_code()
     return manifest
 
 
@@ -284,7 +347,7 @@ def main() -> int:
     parser.add_argument(
         "--require-current-evidence",
         action="store_true",
-        help="also require the published benchmark to describe this exact release",
+        help="release step: also require the published benchmark to be made on this code",
     )
     args = parser.parse_args()
     try:
