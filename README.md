@@ -20,7 +20,7 @@ evidence that changed after the gate opened.
 | `project-init` skill | Turns a specification into requirements, a PRD, architecture decisions, phases, and dependency-ordered slices |
 | `lifecycle` skill | Walks one slice from context through scope, plan, implementation, tests, review, docs, and closeout |
 | Codex hooks | Refuse file-changing tools while a gate is open, and check the state file when a turn ends |
-| Python runner | Owns the state file: validated transitions, atomic writes, an archive of finished work, and a Git safety check |
+| Python runner | Owns the state file: validated transitions, atomic writes, an archive of completed receipts, and a Git safety check |
 | Gate integrity check | Fingerprints the working tree when a gate opens and refuses the approval if anything moved since |
 
 The skills do not assume a stack. They read your repository to find out how it builds and tests
@@ -96,7 +96,7 @@ specification
 gates that wait for you: SCOPE, COMPONENTS, VERIFY, REVIEW, and CLOSE.
 
 The pieces fit together like this. The agent drives the skills, the skills drive the runner, the
-runner owns the state file, and the hooks sit in front of every tool call to check the current gate:
+runner owns the state file, and the hooks check the current gate before every tool call their matcher covers:
 
 ![How TrueDev fits together: hooks, agent, skills, and the state machine](docs/images/architecture.png)
 
@@ -184,10 +184,12 @@ Both spellings work; the second of each pair is the one the documentation and `s
 
 Everything active sits in `.truedev-workflow/` at the repository root, and it must be Git-ignored —
 the runner refuses to start otherwise. Transitions are serialized, writes are atomic, invalid
-transitions are rejected, and finished work is archived under `.truedev-workflow/history/`.
+transitions are rejected, and the receipt of a finished workflow — its state file, not the code or
+documents it produced — is archived under `.truedev-workflow/history/`.
 
-An open gate also covers linked worktrees and nested checkouts such as submodules, so moving to a
-sibling directory does not get you past it.
+An open gate also covers linked worktrees, enclosing checkouts, and submodules declared in
+`.gitmodules`, so moving to a sibling directory does not get you past it. A repository that merely
+sits inside another one, without being its submodule, is not found from the outer one.
 
 If the state file is damaged, matching tool calls fail closed until you fix it. `abandon
 --user-confirmed` saves the original bytes before clearing the workflow. If the branch changed under

@@ -172,15 +172,17 @@ def input_fingerprint(item: dict[str, Any], configuration: str) -> str:
     """Identify everything a run depends on, so --resume cannot keep a stale answer.
 
     Presence of an output said nothing about whether the prompt, the assertions, the
-    skill text, or the runner had changed since it was produced. The baseline run is told
-    not to read the skill, so hashing plugin sources into it would have discarded good
-    control runs on every documentation edit.
+    skill text, the workflow runner, or this file had changed since it was produced. The
+    baseline run is told not to read the skill, so hashing plugin sources into it would
+    have discarded good control runs on every documentation edit.
     """
     digest = hashlib.sha256()
     digest.update(json.dumps(item, ensure_ascii=False, sort_keys=True).encode("utf-8"))
     digest.update(configuration.encode("utf-8"))
     digest.update(make_prompt(item, configuration).encode("utf-8"))
     digest.update(executor_identity().encode("utf-8"))
+    # This file builds the fixture and the command line, for the baseline too.
+    digest.update(Path(__file__).read_bytes())
     if configuration != "with_skill":
         return digest.hexdigest()
     sources = [ROOT / "scripts" / "truedev_workflow.py"]

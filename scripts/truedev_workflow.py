@@ -95,8 +95,9 @@ PROJECT_USER_GATES = frozenset(PROJECT_PHASES[:-1])
 
 VALID_STATUSES = frozenset({"pending", "in_progress", "awaiting_approval", "completed"})
 # Line breaks are rejected with the other control characters: stored text is echoed
-# into single-line status output that the model is told to trust.
-CONTROL_CHARS = re.compile(r"[\x00-\x08\x0a-\x1f\x7f]")
+# into single-line status output that the model is told to trust. Unicode has three
+# more of them: NEL, LINE SEPARATOR and PARAGRAPH SEPARATOR.
+CONTROL_CHARS = re.compile(r"[\x00-\x08\x0a-\x1f\x7f\x85\u2028\u2029]")
 HEX_SHA = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 SAFE_PATH_COMPONENT = re.compile(r"[A-Za-z0-9._-]+")
 # A bare `&` chains commands in Command Prompt, so it belongs with the other
@@ -117,9 +118,9 @@ SAFE_RUNNER_COMMAND = re.compile(
     r"file\s+--path\s+" + _VALUE + r")|"
     r"(?:lifecycle|project-init)\s+abandon\s+--user-confirmed|"
     r"lifecycle\s+recover\s+--accept-current-branch\s+--user-confirmed|"
-    r"lifecycle\s+(?:release-compact|skip-compact)\s+--user-confirmed|"
+    r"(?P<transition>lifecycle\s+(?:release-compact|skip-compact)\s+--user-confirmed|"
     r"(?:lifecycle|project-init)\s+(?:approve|complete)\s+(?:--(?:step|phase)\s+)?[A-Z_]+"
-    r"(?:\s+--accept-changes)?\s+--user-confirmed(?:\s+--accept-changes)?)\s*$"
+    r"(?:\s+--accept-changes)?\s+--user-confirmed(?:\s+--accept-changes)?))\s*$"
 )
 class WorkflowError(RuntimeError):
     """A user-actionable workflow validation error."""
@@ -1013,7 +1014,7 @@ def is_sensitive_path(path: str) -> bool:
     parts = [part for part in normalized.split("/") if part]
     if not parts:
         return False
-    basename = parts[-1].rstrip(" .") or parts[-1]
+    basename = parts[-1] = parts[-1].rstrip(" .") or parts[-1]
     if basename in {".env.example", ".env.sample", ".env.template"}:
         return False
     if basename == ".env" or basename.startswith(".env.") or basename.endswith(".env"):
@@ -1053,9 +1054,10 @@ def require_state_ignored(root: Path, workflow: str) -> None:
         raise WorkflowError(f"workflow state is already tracked by Git: {relative}")
     # Checking only the active file let a rule such as `.truedev-workflow/lifecycle.json`
     # pass while archived receipts under history/ stayed committable. Require a rule that
-    # covers the directory, using a probe name that no workflow ever writes.
-    probe = (Path(STATE_DIR) / "history" / "ignore-probe.state").as_posix()
-    for candidate in (relative, probe):
+    # covers the directory, using probe names that no workflow ever writes: finished
+    # receipts are archived as .json, abandoned and replaced states as .state.
+    probe = f"{STATE_DIR}/history/ignore-probe"
+    for candidate in (relative, f"{probe}.json", f"{probe}.state"):
         ignored = _run_git(root, "check-ignore", "--quiet", "--no-index", candidate)
         if ignored.returncode != 0:
             raise WorkflowError(
@@ -1302,9 +1304,6 @@ def _archive_raw_state(root: Path, workflow: str, label: str) -> Path:
         raise WorkflowError(f"no active {workflow} workflow")
     if _is_link(source) or not source.is_file():
         raise WorkflowError(f"refusing to archive non-regular workflow state: {source}")
-    raw = source.read_bytes()
-    if len(raw) > MAX_STATE_BYTES:
-        raise WorkflowError(f"workflow state exceeds {MAX_STATE_BYTES} bytes")
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     destination = require_contained_state(
         root, root / STATE_DIR / "history" / f"{stamp}-{workflow}-{label}.state"
@@ -1312,8 +1311,9 @@ def _archive_raw_state(root: Path, workflow: str, label: str) -> Path:
     destination.parent.mkdir(parents=True, exist_ok=True)
     fd, temp_name = tempfile.mkstemp(prefix=f".{destination.name}.", suffix=".tmp", dir=destination.parent)
     try:
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(raw)
+        # No size limit here: a state too large to load still has to be cleared.
+        with os.fdopen(fd, "wb") as handle, source.open("rb") as original:
+            shutil.copyfileobj(original, handle)
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temp_name, destination)
@@ -1471,7 +1471,7 @@ def _scan_slices(root: Path, plan_dir: Path) -> tuple[dict[str, dict[str, Any]],
             dependencies: list[str] = []
         else:
             raw = dependency_match.group(1).strip()
-            dependencies = [] if raw.lower() == "none" else [item.strip() for item in raw.split(",") if item.strip()]
+            dependencies = [] if raw.lower() == "none" else [item.strip() for item in raw.split(",")]
         status_match = re.search(r"(?mi)^Status:\s*(.+?)\s*$", text)
         status = status_match.group(1).strip().lower() if status_match else "missing"
         records[slice_id] = {
@@ -1666,34 +1666,44 @@ def detect_project(root: Path) -> dict[str, Any]:
         has_ui = bool(dependencies & {"react", "vue", "svelte", "next", "nuxt", "@angular/core", "solid-js"})
         if dependencies & {"telegraf", "grammy", "node-telegram-bot-api", "telegram"}:
             domain, integration = "telegram-bot", "gramjs"
-    elif _python_markers(root):
-        stack = "python"
-        config_files = _python_markers(root)
+    # In a mixed repository the first stack keeps the name and its own commands; every
+    # further stack only answers what the ones before it left open.
+    config_files = _python_markers(root)
+    if config_files:
+        if stack == "unknown":
+            stack = "python"
         if any(_mentions(path, "pytest") for path in config_files) or any(
             (root / name).is_file() for name in ("conftest.py", "pytest.ini", "tests/conftest.py")
         ):
-            commands["test"] = "pytest"
-        elif _has_unittest_layout(root):
-            # stdlib discovery works wherever this layout exists; nothing is installed for it.
-            commands["test"] = "python -m unittest discover -s tests"
+            commands["test"] = commands["test"] or "pytest"
+        elif _has_unittest_layout(root) and any(
+            re.search(r"(?ms)^(?:import|from) unittest\b.*^class \w+\([^)]*TestCase\b", _read_text_if_file(path) or "")
+            for path in sorted((root / "tests").glob("test_*.py"))
+        ):
+            # File names do not name the framework. On pytest-style functions this command
+            # runs zero tests and, before Python 3.12, still exits 0.
+            commands["test"] = commands["test"] or "python -m unittest discover -s tests"
         if any(_mentions(path, "ruff") for path in config_files) or any(
             (root / name).is_file() for name in ("ruff.toml", ".ruff.toml")
         ):
-            commands["lint"] = "ruff check ."
+            commands["lint"] = commands["lint"] or "ruff check ."
         elif any(_mentions(path, "flake8") for path in config_files) or (root / ".flake8").is_file():
-            commands["lint"] = "flake8"
-        if any(_mentions(path, "aiogram", "python-telegram-bot", "pyrogram", "telethon") for path in config_files):
+            commands["lint"] = commands["lint"] or "flake8"
+        if domain is None and any(_mentions(path, "aiogram", "python-telegram-bot", "pyrogram", "telethon") for path in config_files):
             domain, integration = "telegram-bot", "telethon"
-    elif (root / "go.mod").is_file():
-        stack = "go"
-        commands.update({"build": "go build ./...", "test": "go test ./...", "lint": "go vet ./..."})
-    elif (root / "Cargo.toml").is_file():
-        stack = "rust"
-        commands.update({"build": "cargo build", "test": "cargo test", "lint": "cargo clippy"})
-    elif (root / "Makefile").is_file():
+    for name, marker, defaults in (
+        ("go", "go.mod", {"build": "go build ./...", "test": "go test ./...", "lint": "go vet ./..."}),
+        ("rust", "Cargo.toml", {"build": "cargo build", "test": "cargo test", "lint": "cargo clippy"}),
+    ):
+        if (root / marker).is_file():
+            if stack == "unknown":
+                stack = name
+            for command, default in defaults.items():
+                commands[command] = commands[command] or default
+    if stack == "unknown" and (root / "Makefile").is_file():
         stack = "make"
 
-    # A Makefile fills whatever the stack above could not name.
+    # A Makefile fills whatever the stacks above could not name.
     for name in PROJECT_COMMANDS:
         if commands[name] is None:
             commands[name] = _makefile_target(root, name)
@@ -1729,16 +1739,15 @@ def detect_project(root: Path) -> dict[str, Any]:
             "packages", "services", "scripts", "tests",
         )
     )
-    if has_phases:
-        entry = "DECOMPOSITION"
-    elif docs["architecture"]:
-        entry = "PLANNING"
-    elif docs["prd"]:
-        entry = "ARCHITECTURE"
-    elif docs["requirements"]:
-        entry = "PRD"
-    else:
-        entry = "INPUT_VALIDATION"
+    # Entering at a phase adopts every earlier one as pre-existing, so stop at the first
+    # phase whose artifact is missing.
+    entry = "DECOMPOSITION"
+    for phase, artifact_exists in zip(
+        PROJECT_PHASES, (docs["requirements"], docs["prd"], docs["architecture"], has_phases)
+    ):
+        if not artifact_exists:
+            entry = phase
+            break
 
     native_plan = (root / "docs" / "plan").is_dir() and any((root / "docs" / "plan").glob("slice-*.md"))
     candidates: list[str] = []
@@ -2133,10 +2142,18 @@ def inspect_git(args: argparse.Namespace) -> int:
             # able to tell "nothing changed" from "the change was withheld".
             print(
                 f"# TrueDev omitted {len(omitted)} sensitive path(s) from this diff: "
-                + ", ".join(omitted)
+                + ", ".join(repr(path) for path in omitted)
             )
             if len(omitted) == len(changed):
                 return 0
+            if any("\ufffd" in path for path in omitted):
+                # Decoding replaced the bytes that identify the file, so the exclusion
+                # below would match nothing and the diff would print its contents.
+                print(
+                    "# TrueDev cannot render this diff: a sensitive path is not valid UTF-8 "
+                    "and cannot be excluded. Read individual files with inspect file."
+                )
+                return 2
             # Subtracting the withheld paths keeps the command line bounded by the number
             # of omitted files instead of the size of the whole change set.
             exclusions = [f":(exclude,literal){path}" for path in omitted]
@@ -2360,25 +2377,22 @@ def related_roots(root: Path) -> list[Path]:
     for parent in root.resolve().parents:
         if parent in seen:
             continue
-        if any(
-            (parent / STATE_DIR / name).exists()
-            for name in (LIFECYCLE_FILE, PROJECT_INIT_FILE)
-        ):
+        if _has_workflow_state(parent):
             seen.add(parent)
             roots.append(parent)
-    for child in _submodule_paths(root):
+    submodules = _submodule_paths(root)
+    for child in submodules:
         try:
             resolved = child.resolve()
         except OSError:
             continue
-        if resolved in seen:
+        # A link in place of a submodule can lead to a checkout that is not part of this one.
+        if resolved in seen or root.resolve() not in resolved.parents:
             continue
-        if any(
-            (resolved / STATE_DIR / name).exists()
-            for name in (LIFECYCLE_FILE, PROJECT_INIT_FILE)
-        ):
-            seen.add(resolved)
+        seen.add(resolved)
+        if _has_workflow_state(resolved):
             roots.append(resolved)
+        submodules.extend(_submodule_paths(resolved))
     if not _may_have_linked_worktrees(root):
         return roots
     listing = _run_git(root, "worktree", "list", "--porcelain")
@@ -2414,8 +2428,12 @@ def _submodule_paths(root: Path) -> list[Path]:
         key, separator, value = line.strip().partition("=")
         if not separator or key.strip().lower() != "path":
             continue
-        relative = PurePosixPath(value.strip().replace(chr(92), "/"))
-        if not value.strip() or relative.is_absolute():
+        value = value.strip()
+        if len(value) > 1 and value[0] == value[-1] == '"':
+            # Git quotes a path that holds a comment character such as `#`.
+            value = re.sub(r"\\(.)", r"\1", value[1:-1])
+        relative = PurePosixPath(value.replace(chr(92), "/"))
+        if not value or relative.is_absolute():
             continue
         if any(part in {"", ".", ".."} for part in relative.parts):
             continue
@@ -2454,7 +2472,10 @@ def hook_pre_tool() -> int:
     payload, root = _hook_context("pre-tool")
     if payload is None or root is None:
         return 0
-    if _is_safe_gate_command(payload):
+    safe_command = _is_safe_gate_command(payload)
+    # Reading, recovering and abandoning have to work on an invalid state. An approval
+    # moves the workflow, so it waits like any other mutation until every state is valid.
+    if safe_command and not SAFE_RUNNER_COMMAND.fullmatch(payload["tool_input"]["command"])["transition"]:
         return 0
     try:
         states = _active_states(root)
@@ -2462,6 +2483,8 @@ def hook_pre_tool() -> int:
         return _deny(f"TrueDev lifecycle branch mismatch; switch back or recover before mutating: {exc}")
     except WorkflowError as exc:
         return _deny(f"TrueDev state is invalid; repair or recover it before mutating the repo: {exc}")
+    if safe_command:
+        return 0
     reason = _gate_decision(states, "")
     if reason is not None:
         return _deny(reason)
