@@ -6,7 +6,24 @@ versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- `lifecycle revise --step <STEP>` and `project-init revise --phase <PHASE>` with
+  `--reason changes-requested|check-failed|evidence-changed --user-confirmed` send an open gate back to
+  work. An open gate used to have two exits, approving unacceptable work or abandoning the workflow.
+  Earlier approvals stay, the reason is kept in the history, and hooks let the command through.
+- `status --all-changes` lists every path that changed since the gate opened. The refusal and the plain
+  status stop at 20.
+- `status` prints `next_action_when`, the condition for running `next_action`.
+
 ### Security
+- Hooks start Python in isolated mode. `python3 -c` puts the working directory first on the import
+  path, so a `subprocess.py` in the repository under review ran inside every hook and could switch the
+  gate off. **The hash of every hook changes: review and trust them again through `/hooks`.**
+- On Windows the runner no longer starts a `git.exe` that lies in the session's directory.
+- A gate-exempt command can no longer carry a second one in an argument. PowerShell ran
+  `inspect file --path (.\script.ps1)`, and ended a quoted value at a typographic quote. A value with
+  parentheses, brackets, or other special characters now has to be quoted.
+- A hook denial no longer repeats text from the state file, which a repository can commit.
 - `inspect git-diff` no longer prints a sensitive file whose name is not valid UTF-8. The name was
   decoded with replacement characters, so the exclusion matched nothing; the diff is now refused.
 - Withheld paths are printed escaped, so a file name with a line break or a terminal control
@@ -22,6 +39,28 @@ versioning follows [Semantic Versioning](https://semver.org/).
 - Starting a workflow requires the ignore rules to cover the archived `.json` receipts as well.
 
 ### Fixed
+- `next_action` is the exact command the runner accepts, such as `lifecycle gate --step SCOPE`. It used
+  to print `gate SCOPE`, which the runner rejects, and the hook allowlist passed that form too.
+- After CLOSE is approved the lifecycle no longer holds its branch: merging and switching to the base
+  branch does not block the tools, and `archive` works from there.
+- A rebase of the lifecycle's branch that stops on a conflict can be resolved, continued, or aborted.
+  Every tool call used to be denied, `git rebase --abort` included. Open gates still block, and
+  transitions wait until the rebase ends.
+- `recover --rebuild` passes the hook when the lifecycle state cannot be read, and the denial names the
+  commands that clear it.
+- `validate-slices` reports a missing or unknown `Status`, and a name that `lifecycle start` refuses,
+  such as one with spaces or non-ASCII letters.
+- `plan_dir` is stored and read with `/`, so a project file written on Windows works elsewhere.
+- `test_setup`, `e2e_setup`, and `integration_test` accept `accepted:<tool>` only as written.
+  `not-accepted:pytest` used to pass.
+- A `.git` directory the runner cannot write to is reported as such instead of a traceback.
+- The skill and its playbook give one closing order that works under the hooks, and the slice's
+  `Status: completed` is part of the approved commit. It used to stay uncommitted and fail the next
+  slice's clean-tree check.
+- A first run no longer fails its own clean-tree check on the `.gitignore` and `truedev.project.json`
+  it has just written.
+- The README, `README.ru.md`, and `SECURITY.md` say that nothing is blocked before a gate opens and
+  that the hook looks only at the session's working directory.
 - `abandon` and `recover --rebuild` accept a state file above 1 MiB. Hooks failed closed on it and
   nothing could clear it.
 - `validate-slices` reports an empty entry in `Depends on: slice-001,` instead of dropping it.

@@ -132,8 +132,8 @@ def validate_hooks() -> None:
             for handler in group.get("hooks", []):
                 command = handler.get("command")
                 windows = handler.get("commandWindows")
-                require(isinstance(command, str) and command.startswith('python3 -c "'), "POSIX hooks must use the python3 launcher")
-                require(isinstance(windows, str) and windows.startswith('python -c "'), "Windows hooks must use the python launcher")
+                require(isinstance(command, str) and command.startswith('python3 -I -c "'), "POSIX hooks must use the isolated python3 launcher")
+                require(isinstance(windows, str) and windows.startswith('python -I -c "'), "Windows hooks must use the isolated python launcher")
                 for label, launcher in (("POSIX", command), ("Windows", windows)):
                     require(
                         "os.environ.get('PLUGIN_ROOT','')" in launcher,
@@ -142,6 +142,10 @@ def validate_hooks() -> None:
                     require(
                         "os.path.isabs(p) and os.path.isfile(p) else 0" in launcher,
                         f"{label} hook must require an absolute installed path and fail open otherwise",
+                    )
+                    require(
+                        "[sys.executable,'-I',p," in launcher,
+                        f"{label} hook must start the runner without the session directory on its import path",
                     )
                     require(
                         "$env:" not in launcher

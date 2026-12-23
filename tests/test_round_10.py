@@ -152,19 +152,22 @@ class NextActionTests(WorkflowFixture):
         self.start_lifecycle()
         fields = self.status_fields()
         self.assertEqual(fields["open_gate"], "none")
-        self.assertIn("finish CONTEXT_CHECK", fields["next_action"])
+        self.assertEqual(fields["next_action"], "lifecycle finish --step CONTEXT_CHECK")
 
     def test_a_user_gate_asks_for_evidence_then_for_approval(self) -> None:
         self.start_lifecycle()
         self.cli("lifecycle", "finish", "--step", "CONTEXT_CHECK")
         fields = self.status_fields()
         self.assertEqual(fields["open_gate"], "none")
-        self.assertIn("gate SCOPE", fields["next_action"])
+        self.assertEqual(fields["next_action"], "lifecycle gate --step SCOPE")
 
         self.cli("lifecycle", "gate", "--step", "SCOPE")
         fields = self.status_fields()
         self.assertEqual(fields["open_gate"], "SCOPE")
-        self.assertIn("complete SCOPE --user-confirmed", fields["next_action"])
+        self.assertEqual(
+            fields["next_action"], "lifecycle complete --step SCOPE --user-confirmed"
+        )
+        self.assertIn("only after the user explicitly approves SCOPE", fields["next_action_when"])
 
     def test_the_compact_checkpoint_outranks_the_step_table(self) -> None:
         self.start_lifecycle()
@@ -204,7 +207,9 @@ class NextActionTests(WorkflowFixture):
         self.assertEqual(code, 0, error)
         fields = self.status_fields("project-init")
         self.assertEqual(fields["open_gate"], "none")
-        self.assertIn("gate INPUT_VALIDATION", fields["next_action"])
+        self.assertEqual(
+            fields["next_action"], "project-init gate --phase INPUT_VALIDATION"
+        )
 
 
 class AdoptionDialogueTests(WorkflowFixture):

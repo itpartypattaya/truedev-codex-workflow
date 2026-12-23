@@ -9,16 +9,18 @@ the evidence presented to the user.
    Read repository command configuration before selecting commands. Name every successfully read
    instruction/config file and summarize at least one material directive in past tense. If a required
    read fails, stop instead of inferring commands from conventions or the request.
-2. Run the bundled `git-preflight --require-clean` before branch or worktree changes.
+2. `Start safely` in `SKILL.md` checked that the tree was clean before anything was written; do not
+   repeat that check here. Run `git-preflight` and read its `changed` list. On a first run it may name
+   `.gitignore` and `truedev.project.json`: this workflow wrote them, and they join the slice's commit
+   paths at CLOSE. Anything else is user work; stop and agree ownership.
 3. Load the project's commands with `project-config show`, having already read the repository's own
    command sources — `Makefile`, package manifest, CI configuration — and named them as evidence.
    If `show` exits 2, run `detect` and follow `The adoption dialogue` in
    `references/project-config.md`: commands first, then the unit runner if there is no test
    command, then the browser layer if the project has a UI, then the integration layer if the
    detection named one. Each is its own question; silence is not a decline. Write the answers with
-   `project-config init ... --user-confirmed` only after the user confirms. Do this after the
-   preflight, never before: the file is a task-owned change, and writing it first makes the
-   clean-tree check fail on the workflow's own edit. A `null` command marks an absent layer, not a
+   `project-config init ... --user-confirmed` only after the user confirms. The file is a
+   task-owned change like the ones in item 2. A `null` command marks an absent layer, not a
    command to invent.
 4. Confirm the slice dependencies are completed and the task does not overlap unrelated work.
 5. Record any unavailable validation layers. Do not treat them as passed.
@@ -100,7 +102,9 @@ Open the COMPONENTS gate and stop.
 2. Summarize automated TEST evidence and provide a short user-facing manual verification checklist.
 3. State exactly what was not executed and why.
 4. Open the VERIFY gate and wait for the user's manual-test result or explicit acceptance of the
-   documented limitation.
+   documented limitation. When the manual check fails, run
+   `lifecycle revise --step VERIFY --reason check-failed --user-confirmed`, fix the cause, rerun the
+   affected checks, and open the gate again.
 
 ## REVIEW — user gate
 
@@ -126,8 +130,9 @@ Open the COMPONENTS gate and stop.
 
    Use `none` only when current evidence directly proves the criterion. Turn unresolved gaps into
    findings or explicit limitations; do not treat the matrix itself as evidence.
-7. Open the REVIEW gate. Apply fixes only after the user selects or approves them; then rerun relevant
-   verification before approval transition.
+7. Open the REVIEW gate. Apply fixes only after the user selects or approves them: run
+   `lifecycle revise --step REVIEW --reason changes-requested --user-confirmed`, make the fixes, rerun
+   relevant verification, update the matrix, and open the gate again.
 
 ## DOCUMENT
 
@@ -138,17 +143,20 @@ memory unless the user explicitly asks. Finish DOCUMENT after docs and implement
 ## CLOSE — user gate
 
 1. Run the final relevant checks and `git-preflight`.
-2. Show the exact intended commit paths and any proposed push/PR/merge action.
+2. Show the exact intended commit paths and any proposed push/PR/merge action. Name the slice file
+   among the paths: its header changes from `Status: pending` to `Status: completed` in that commit.
 3. Do not stage all files. Do not push, create or merge a PR, delete a branch, or clean a worktree
    without authority for that action.
 4. Open CLOSE and wait for explicit approval. While the gate is open every repository change is
    blocked, including `git add`, `git commit`, and `git push`, so no close action can run yet.
-5. Once the user approves, record it first with `approve --step CLOSE --user-confirmed`. That
+5. Once the user approves, record it first with `lifecycle approve --step CLOSE --user-confirmed`. That
    transition completes the lifecycle and unblocks the tools, and it is the only order in which the
    authorized close actions can actually run.
-6. Then perform exactly the actions the user authorized, change only this slice's header from
-   `Status: pending` to `Status: completed`, and run `lifecycle archive`. Individual task checkboxes
-   may be updated earlier, but the slice header changes only after CLOSE.
-7. Approval covers the actions named at the gate and nothing else. If something new comes up after
+6. Change only this slice's header from `Status: pending` to `Status: completed`, before the commit, so
+   that the next slice starts from a clean tree. Individual task checkboxes may be updated earlier,
+   but the slice header changes only after CLOSE.
+7. Then perform exactly the actions the user authorized. When the authorized actions are done, run
+   `lifecycle archive`. It works from any branch, so a merge that ends on the base branch is fine.
+8. Approval covers the actions named at the gate and nothing else. If something new comes up after
    the transition, stop and ask again rather than treating the completed lifecycle as open
    authority.

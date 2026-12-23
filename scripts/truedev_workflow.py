@@ -92,6 +92,8 @@ PROJECT_PHASES = (
     "FINALIZE",
 )
 PROJECT_USER_GATES = frozenset(PROJECT_PHASES[:-1])
+# Why an open gate goes back to work. Fixed words, because history holds no free text.
+REVISE_REASONS = ("changes-requested", "check-failed", "evidence-changed")
 
 VALID_STATUSES = frozenset({"pending", "in_progress", "awaiting_approval", "completed"})
 # Line breaks are rejected with the other control characters: stored text is echoed
@@ -103,13 +105,24 @@ SAFE_PATH_COMPONENT = re.compile(r"[A-Za-z0-9._-]+")
 # A bare `&` chains commands in Command Prompt, so it belongs with the other
 # separators; `&&` is covered by it.
 SHELL_CONTROL = re.compile(r"(?:\r|\n|;|&|\|\||(?<!\|)\|(?!\|)|`|\$\(|[<>])")
-# Values the allowlist passes through verbatim. Kept free of shell metacharacters so
-# an argument cannot smuggle a second command past the whole-command match above.
-_VALUE = r"(?:\"[^\"&|;<>`$]+\"|'[^'&|;<>`$]+'|[^\s\"'&|;<>`$]+)"
+# Values the allowlist passes through verbatim. PowerShell runs what stands in unquoted
+# parentheses and ends a string at a typographic quote as well as at an ASCII one, so an
+# unquoted value is limited to path and branch characters, and a quoted one holds nothing
+# that closes or expands it early.
+_VALUE = (
+    r"(?:\"[^\"&|;<>`$\u201c-\u201e]*[^\"&|;<>`$\u201c-\u201e\\]\"|"
+    r"'[^'&|;<>`$\u2018-\u201b]+'|"
+    r"(?![-@~])[\w./\\:@~+-]+)"
+)
+_LIFECYCLE_STEP = r"--step\s+(?:" + "|".join(LIFECYCLE_STEPS) + r")"
+_PROJECT_PHASE = r"--phase\s+(?:" + "|".join(PROJECT_PHASES) + r")"
+_REVISE_REASON = r"--reason\s+(?:" + "|".join(REVISE_REASONS) + r")"
+_RUNNER_CALL = (
+    r"^\s*(?:python(?:3(?:\.\d+)?)?|py(?:\s+-3(?:\.\d+)?)?)\s+(?P<runner>" + _VALUE + r")\s+"
+)
 SAFE_RUNNER_COMMAND = re.compile(
-    r"^\s*(?:python(?:3(?:\.\d+)?)?|py(?:\s+-3(?:\.\d+)?)?)\s+"
-    r"(?P<runner>\"[^\"]*truedev_workflow\.py\"|'[^']*truedev_workflow\.py'|\S*truedev_workflow\.py)\s+"
-    r"(?:(?:lifecycle|project-init)\s+(?:status|validate)|"
+    _RUNNER_CALL +
+    r"(?:(?:lifecycle|project-init)\s+(?:status(?:\s+--all-changes)?|validate)|"
     r"project-init\s+validate-slices(?:\s+--plan-dir\s+" + _VALUE + r")?|"
     r"project-init\s+next-slice(?:\s+--plan-dir\s+" + _VALUE + r")?|"
     r"detect|project-config\s+show|"
@@ -119,9 +132,31 @@ SAFE_RUNNER_COMMAND = re.compile(
     r"(?:lifecycle|project-init)\s+abandon\s+--user-confirmed|"
     r"lifecycle\s+recover\s+--accept-current-branch\s+--user-confirmed|"
     r"(?P<transition>lifecycle\s+(?:release-compact|skip-compact)\s+--user-confirmed|"
-    r"(?:lifecycle|project-init)\s+(?:approve|complete)\s+(?:--(?:step|phase)\s+)?[A-Z_]+"
-    r"(?:\s+--accept-changes)?\s+--user-confirmed(?:\s+--accept-changes)?))\s*$"
+    r"(?:lifecycle\s+(?:approve|complete)\s+" + _LIFECYCLE_STEP
+    + r"|project-init\s+(?:approve|complete)\s+" + _PROJECT_PHASE + r")"
+    r"(?:\s+--accept-changes)?\s+--user-confirmed(?:\s+--accept-changes)?|"
+    r"(?:lifecycle\s+revise\s+" + _LIFECYCLE_STEP
+    + r"|project-init\s+revise\s+" + _PROJECT_PHASE + r")"
+    r"(?:\s+" + _REVISE_REASON + r"\s+--user-confirmed|\s+--user-confirmed\s+" + _REVISE_REASON + r")))\s*$"
 )
+# Not read-only, so not part of the list above: it passes only when the lifecycle state
+# is unreadable and there is no gate left in it to protect.
+REBUILD_COMMAND = re.compile(
+    _RUNNER_CALL + r"lifecycle\s+recover\s+--rebuild"
+    r"(?:\s+(?:--(?:task|slice|base)\s+" + _VALUE + r"|--user-confirmed))+\s*$"
+)
+INVALID_STATE_EXITS = (
+    "Once the user agrees, clear it with `lifecycle recover --rebuild --task \"<task>\" "
+    "--user-confirmed` (every gate comes back pending) or `lifecycle abandon --user-confirmed`; "
+    "for project-init, `project-init abandon --user-confirmed`. Both keep the original bytes."
+)
+# Hooks do not repeat the recorded name: it is text from the state file.
+BRANCH_MISMATCH = (
+    "the lifecycle started on branch <recorded>, not on the active one; `lifecycle status` names both. "
+    "Switch back, or ask the user about `lifecycle recover --accept-current-branch --user-confirmed`"
+)
+
+
 class WorkflowError(RuntimeError):
     """A user-actionable workflow validation error."""
 
@@ -391,8 +426,16 @@ def workflow_lock(root: Path, workflow: str):
         return
     git_dir = Path(git_dir_result.stdout.strip()).resolve()
     lock_path = git_dir / "truedev-workflow-locks" / f"{workflow}.lock"
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    with lock_path.open("a+b") as handle:
+    try:
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        handle = lock_path.open("a+b")
+    except OSError as exc:
+        raise WorkflowError(
+            f"cannot create the state lock in {lock_path.parent}: {exc.strerror or type(exc).__name__}. "
+            "The runner needs write access to the repository's .git directory; if a sandbox keeps "
+            "it read-only, allow the runner to write there"
+        ) from exc
+    with handle:
         handle.seek(0, os.SEEK_END)
         if handle.tell() == 0:
             handle.write(b"\0")
@@ -519,8 +562,11 @@ def _definition(workflow: str) -> tuple[tuple[str, ...], frozenset[str], str]:
 def validate_state(state: Mapping[str, Any], workflow: str) -> None:
     order, user_gates, current_key = _definition(workflow)
     if state.get("schema_version") != SCHEMA_VERSION:
+        found = state.get("schema_version")
+        # Hooks show these messages to the model, so none of them quotes the state file.
+        shown = found if isinstance(found, int) else "a value that is not a number"
         raise WorkflowError(
-            f"unsupported {workflow} state schema: expected {SCHEMA_VERSION}, got {state.get('schema_version')!r}"
+            f"unsupported {workflow} state schema: expected {SCHEMA_VERSION}, got {shown}"
         )
     if state.get("workflow") != workflow:
         raise WorkflowError(f"state workflow must be {workflow!r}")
@@ -558,8 +604,8 @@ def validate_state(state: Mapping[str, Any], workflow: str) -> None:
         if not isinstance(item, dict):
             raise WorkflowError(f"steps.{name} must be an object")
         status = item.get("status")
-        if status not in VALID_STATUSES:
-            raise WorkflowError(f"steps.{name}.status is invalid: {status!r}")
+        if not isinstance(status, str) or status not in VALID_STATUSES:
+            raise WorkflowError(f"steps.{name}.status is invalid")
         expected_gate = "user" if name in user_gates else "auto"
         if item.get("gate") != expected_gate:
             raise WorkflowError(f"steps.{name}.gate must be {expected_gate!r}")
@@ -573,8 +619,8 @@ def validate_state(state: Mapping[str, Any], workflow: str) -> None:
             raise WorkflowError(f"later step {name} must remain pending")
         approved_at = item.get("approved_at")
         outcome = item.get("outcome")
-        if outcome not in {None, "not_applicable", "pre_existing"}:
-            raise WorkflowError(f"steps.{name}.outcome is invalid: {outcome!r}")
+        if outcome not in (None, "not_applicable", "pre_existing"):
+            raise WorkflowError(f"steps.{name}.outcome is invalid")
         if outcome == "not_applicable" and (name != "COMPONENTS" or status != "completed"):
             raise WorkflowError("only a completed COMPONENTS step may be not_applicable")
         if outcome == "pre_existing":
@@ -630,6 +676,12 @@ def validate_state(state: Mapping[str, Any], workflow: str) -> None:
             if workflow != "project-init" or event_name not in user_gates or actor != "user-explicit":
                 raise WorkflowError(f"history[{index}] is not a valid adoption receipt")
             adopt_receipts.append((event_name, index))
+        if action == "revise" and (
+            event_name not in user_gates
+            or actor != "user-explicit"
+            or entry.get("reason") not in REVISE_REASONS
+        ):
+            raise WorkflowError(f"history[{index}] is not a valid revision receipt")
 
     for name in user_gates:
         item = steps[name]
@@ -671,7 +723,7 @@ def load_state(root: Path, workflow: str) -> dict[str, Any] | None:
         recorded_root = Path(value["repo_root"]).resolve()
         if recorded_root != root.resolve():
             raise WorkflowError(
-                f"state belongs to a different repository root: {recorded_root} != {root.resolve()}"
+                f"state belongs to a different repository root than {root.resolve()}"
             )
     return value
 
@@ -695,10 +747,14 @@ def _new_steps(order: Sequence[str], user_gates: Iterable[str]) -> dict[str, dic
     }
 
 
-def _history(state: dict[str, Any], action: str, name: str, actor: str, *, at: str | None = None) -> None:
-    state.setdefault("history", []).append(
-        {"at": at or utc_now(), "action": action, "name": name, "actor": actor}
-    )
+def _history(
+    state: dict[str, Any], action: str, name: str, actor: str, *, at: str | None = None,
+    reason: str | None = None,
+) -> None:
+    entry = {"at": at or utc_now(), "action": action, "name": name, "actor": actor}
+    if reason is not None:
+        entry["reason"] = reason
+    state.setdefault("history", []).append(entry)
 
 
 def detect_default_branch(root: Path) -> str:
@@ -750,7 +806,30 @@ def current_branch(root: Path) -> str:
     return branch
 
 
-def require_lifecycle_branch(root: Path, state: Mapping[str, Any]) -> None:
+def rebasing_branch(root: Path) -> str | None:
+    """The branch an unfinished rebase returns to; HEAD is detached until it ends."""
+    located = _run_git(root, "rev-parse", "--absolute-git-dir")
+    if located.returncode != 0:
+        return None
+    for directory in ("rebase-merge", "rebase-apply"):
+        head_name = _read_first_line(Path(located.stdout.strip()) / directory / "head-name")
+        if head_name is not None and head_name.startswith("refs/heads/"):
+            return head_name[len("refs/heads/"):]
+    return None
+
+
+def require_lifecycle_branch(
+    root: Path, state: Mapping[str, Any], *, during_rebase: bool = False
+) -> None:
+    """Hold the workflow to its branch.
+
+    `during_rebase` is for the hooks: a rebase of that branch that stopped on a conflict
+    has to be finished or aborted with the same tools the guard refuses. Transitions
+    stay refused until it ends.
+    """
+    if state.get("finished_at"):
+        # Nothing is left to guard, and merging a finished slice usually leaves its branch.
+        return
     recorded = _validate_text(state.get("branch"), "branch", maximum=255)
     active = current_branch(root)
     if recorded in BRANCH_SENTINELS:
@@ -759,6 +838,13 @@ def require_lifecycle_branch(root: Path, state: Mapping[str, Any]) -> None:
         raise BranchMismatchError(
             f"lifecycle is bound to the placeholder {recorded!r} instead of a real branch; "
             "restore Git metadata and recover onto a named branch, or abandon the workflow"
+        )
+    if active == DETACHED_HEAD and rebasing_branch(root) == recorded:
+        if during_rebase:
+            return
+        raise BranchMismatchError(
+            f"a rebase of {recorded!r} is in progress; finish it with git rebase --continue or "
+            "undo it with git rebase --abort first"
         )
     if active != recorded:
         raise BranchMismatchError(
@@ -1184,6 +1270,7 @@ def _transition(
     *,
     user_confirmed: bool = False,
     accept_changes: bool = False,
+    reason: str | None = None,
 ) -> int:
     root = _repo_root_or_error()
     state = load_state(root, workflow)
@@ -1218,6 +1305,19 @@ def _transition(
             print("integrity: snapshot recorded; changes before approval will be refused.")
         return 0
 
+    if action == "revise":
+        if item["status"] != "awaiting_approval":
+            raise WorkflowError(f"{current} has no open gate to revise")
+        if not user_confirmed:
+            raise WorkflowError("revise requires --user-confirmed after the user asked for more work")
+        item["status"] = "in_progress"
+        state.pop("integrity", None)
+        _history(state, "revise", current, "user-explicit", reason=reason)
+        save_state(root, workflow, state)
+        print(f"{current} is in progress again ({reason}); earlier approvals are unchanged.")
+        print("Present the new evidence and open the gate again when the work is done.")
+        return 0
+
     transition_at: str | None = None
     if action == "approve":
         if current not in user_gates:
@@ -1231,7 +1331,8 @@ def _transition(
             if not accept_changes:
                 raise WorkflowError(
                     f"{current} cannot be approved: the repository changed while its gate was open "
-                    f"({len(changed)}: {_describe_changes(changed)}). Show the user these changes. "
+                    f"({len(changed)}: {_describe_changes(changed)}). Show the user these changes; "
+                    f"`{workflow} status --all-changes` lists every path. "
                     "Only if the user accepts them as part of what they approve, rerun with "
                     "--user-confirmed --accept-changes"
                 )
@@ -1427,7 +1528,7 @@ def release_compact_gate(*, user_confirmed: bool) -> int:
 def _configured_plan_dir(root: Path, plan_dir_arg: str | None) -> str:
     """Prefer the explicit flag, then the committed project file, then the default."""
     if plan_dir_arg is not None:
-        return plan_dir_arg
+        return plan_dir_arg.replace("\\", "/")
     config = load_project_config(root)
     if config is not None and isinstance(config.get("plan_dir"), str) and config["plan_dir"]:
         return config["plan_dir"]
@@ -1461,6 +1562,14 @@ def _scan_slices(root: Path, plan_dir: Path) -> tuple[dict[str, dict[str, Any]],
         if slice_id in records:
             problems.append(f"duplicate slice id: {slice_id}")
             continue
+        relative = path.relative_to(root.resolve()).as_posix()
+        try:
+            _validate_slice_ref(relative)
+        except WorkflowError:
+            problems.append(
+                f"{relative}: lifecycle start refuses this path; rename it so that every part "
+                "uses only ASCII letters, digits, '.', '_', or '-'"
+            )
         try:
             text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeError) as exc:
@@ -1476,7 +1585,7 @@ def _scan_slices(root: Path, plan_dir: Path) -> tuple[dict[str, dict[str, Any]],
         status = status_match.group(1).strip().lower() if status_match else "missing"
         records[slice_id] = {
             "file": path.name,
-            "path": path.relative_to(root.resolve()).as_posix(),
+            "path": relative,
             "dependencies": dependencies,
             "status": status,
         }
@@ -1516,6 +1625,16 @@ def validate_slices(args: argparse.Namespace) -> int:
     root = _repo_root_or_error()
     plan_dir_arg = _configured_plan_dir(root, args.plan_dir)
     records, problems = _scan_slices(root, _resolve_plan_dir(root, plan_dir_arg))
+    # Only here, not in the shared scan: a slice nobody can start does not stop
+    # next-slice from offering another one that is ready.
+    for record in records.values():
+        if record["status"] == "missing":
+            problems.append(f"{record['file']}: missing Status header")
+        elif record["status"] not in SLICE_STATUSES:
+            problems.append(
+                f"{record['file']}: unknown status {record['status']!r}; use "
+                + " or ".join(sorted(SLICE_STATUSES, reverse=True))
+            )
     result = {"ok": not problems, "plan_dir": plan_dir_arg, "slices": records, "problems": problems}
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0 if not problems else 2
@@ -1814,6 +1933,9 @@ def load_project_config(root: Path) -> dict[str, Any] | None:
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise WorkflowError(f"cannot read {PROJECT_CONFIG_FILE}: {exc}") from exc
     validate_project_config(value)
+    if value.get("plan_dir") is not None:
+        # Written on Windows by an earlier version; a backslash is no separator elsewhere.
+        value["plan_dir"] = value["plan_dir"].replace("\\", "/")
     return value
 
 
@@ -1842,7 +1964,7 @@ def validate_project_config(value: Any) -> None:
             # Absent is not the same as declined: the offer has simply not been made yet.
             continue
         _validate_text(setup, field, maximum=100)
-        if setup not in TEST_SETUP_VALUES and not setup.partition("accepted:")[2].strip():
+        if setup not in TEST_SETUP_VALUES and re.fullmatch(r"accepted:.*\S.*", setup) is None:
             raise WorkflowError(
                 f'{field} must be "accepted:<tool>", "declined:once", or "declined:always"'
             )
@@ -1895,7 +2017,7 @@ def project_config_init(args: argparse.Namespace) -> int:
         raise WorkflowError(f"{PROJECT_CONFIG_FILE} already exists; pass --overwrite to replace it")
     value: dict[str, Any] = {
         "commands": {name: getattr(args, name) for name in PROJECT_COMMANDS},
-        "plan_dir": args.plan_dir,
+        "plan_dir": args.plan_dir.replace("\\", "/") if args.plan_dir is not None else None,
         "test_setup": args.test_setup,
         "e2e_setup": args.e2e_setup,
         "integration_test": args.integration_test,
@@ -1916,26 +2038,41 @@ def project_config_init(args: argparse.Namespace) -> int:
     return 0
 
 
-def _next_action(workflow: str, state: dict[str, Any]) -> str:
-    """Name the one command that moves this workflow, so status is actionable.
+def _next_action(workflow: str, state: dict[str, Any]) -> tuple[str, str]:
+    """Name the one command that moves this workflow, and the condition for running it.
 
-    The table said what each step was doing and left the reader to work out which
-    command applied, which is the moment a run guesses and approves its own gate.
+    The command is printed exactly as the runner accepts it, because a resumed session
+    runs it as printed. The condition has its own field: without it a run would take
+    the command as leave to approve its own gate.
     """
     order, _, current_key = _definition(workflow)
     if workflow == "lifecycle" and state.get("awaiting_compact"):
+        command = "lifecycle skip-compact --user-confirmed"
         if hooks_bundled():
-            return "compact the session, or skip-compact --user-confirmed"
-        return "ask the user to compact the session, then skip-compact --user-confirmed"
+            return command, (
+                "only if the user decides to go on without compacting; compacting the session "
+                "clears this checkpoint by itself"
+            )
+        return command, "after the user has compacted the session and confirmed it"
     current = state[current_key]
     status = state["steps"][current]["status"]
+    target = f"{'--step' if workflow == 'lifecycle' else '--phase'} {current}"
     if status == "awaiting_approval":
-        return f"complete {current} --user-confirmed (only after the user approves it)"
+        return f"{workflow} complete {target} --user-confirmed", (
+            f"only after the user explicitly approves {current}; when they ask for more work, "
+            f"run: {workflow} revise {target} --reason changes-requested --user-confirmed"
+        )
     if status == "completed" and current == order[-1]:
-        return "archive"
+        return f"{workflow} archive", "after the actions the user authorized are done"
     if state["steps"][current]["gate"] == "user":
-        return f"present the evidence, then gate {current}"
-    return f"finish {current}"
+        when = "after presenting the evidence to the user"
+        if current == "COMPONENTS":
+            when += (
+                "; when the slice has no UI surface, "
+                "run: lifecycle skip --step COMPONENTS --reason non-ui"
+            )
+        return f"{workflow} gate {target}", when
+    return f"{workflow} finish {target}", "when the work of this step is done"
 
 
 def _open_gate(workflow: str, state: dict[str, Any]) -> str | None:
@@ -1946,7 +2083,7 @@ def _open_gate(workflow: str, state: dict[str, Any]) -> str | None:
     return None
 
 
-def print_status(workflow: str) -> int:
+def print_status(workflow: str, *, all_changes: bool = False) -> int:
     root = _repo_root_or_error()
     state = load_state(root, workflow)
     if state is None:
@@ -1959,12 +2096,14 @@ def print_status(workflow: str) -> int:
         if state.get("slice") is not None:
             print(f"slice: {_one_line(state['slice'])}")
         active_branch = current_branch(root)
-        if active_branch == state["branch"]:
+        if active_branch == state["branch"] or state.get("finished_at"):
             print(f"branch: {_one_line(state['branch'])} (base: {_one_line(state['base_branch'])})")
         else:
+            rebasing = active_branch == DETACHED_HEAD and rebasing_branch(root) == state["branch"]
             print(
                 f"branch: {_one_line(state['branch'])} (active: {_one_line(active_branch)}; "
-                f"MISMATCH; base: {_one_line(state['base_branch'])})"
+                f"{'rebase in progress' if rebasing else 'MISMATCH'}; "
+                f"base: {_one_line(state['base_branch'])})"
             )
         recorded_head = state.get("head_sha")
         if recorded_head:
@@ -1992,14 +2131,22 @@ def print_status(workflow: str) -> int:
     print(f"open_gate: {gate_name if gate_name is not None else 'none'}")
     if gate_name is not None:
         verdict, changed, detail = compare_integrity(root, state.get("integrity"))
-        if verdict == "changed":
+        if verdict == "changed" and all_changes:
+            print(f"integrity: CHANGED since the gate opened ({len(changed)})")
+            for change in changed:
+                print(f"  changed: {change}")
+        elif verdict == "changed":
             print(f"integrity: CHANGED since the gate opened ({len(changed)}: {_describe_changes(changed)})")
+            if len(changed) > INTEGRITY_PATH_LIMIT:
+                print(f"integrity_paths: shortened; {workflow} status --all-changes lists every path")
         elif verdict == "intact":
             print("integrity: intact since the gate opened")
         else:
             print(f"integrity: {verdict} ({_one_line(detail)})")
     print(f"enforcement: {_enforcement_label()}")
-    print(f"next_action: {_next_action(workflow, state)}")
+    command, when = _next_action(workflow, state)
+    print(f"next_action: {command}")
+    print(f"next_action_when: {when}")
     for name in order:
         item = state["steps"][name]
         marker = ">" if name == state[current_key] else " "
@@ -2308,7 +2455,10 @@ def _deny(reason: str) -> int:
     )
 
 
-def _is_safe_gate_command(payload: Mapping[str, Any]) -> bool:
+def _is_safe_gate_command(
+    payload: Mapping[str, Any], pattern: re.Pattern[str] = SAFE_RUNNER_COMMAND
+) -> bool:
+    """Whether this call runs the bundled runner itself, in a form that `pattern` lists."""
     if payload.get("tool_name") != "Bash":
         return False
     tool_input = payload.get("tool_input")
@@ -2317,7 +2467,7 @@ def _is_safe_gate_command(payload: Mapping[str, Any]) -> bool:
     command = tool_input.get("command")
     if not isinstance(command, str) or SHELL_CONTROL.search(command):
         return False
-    match = SAFE_RUNNER_COMMAND.fullmatch(command)
+    match = pattern.fullmatch(command)
     if match is None:
         return False
     runner = match.group("runner").strip("\"'")
@@ -2358,7 +2508,7 @@ def _active_states(root: Path) -> list[tuple[str, dict[str, Any]]]:
             state = load_state(root, workflow)
             if state is not None:
                 if workflow == "lifecycle":
-                    require_lifecycle_branch(root, state)
+                    require_lifecycle_branch(root, state, during_rebase=True)
                 active.append((workflow, state))
     return active
 
@@ -2479,10 +2629,15 @@ def hook_pre_tool() -> int:
         return 0
     try:
         states = _active_states(root)
-    except BranchMismatchError as exc:
-        return _deny(f"TrueDev lifecycle branch mismatch; switch back or recover before mutating: {exc}")
+    except BranchMismatchError:
+        return _deny(f"TrueDev lifecycle branch mismatch: {BRANCH_MISMATCH}.")
     except WorkflowError as exc:
-        return _deny(f"TrueDev state is invalid; repair or recover it before mutating the repo: {exc}")
+        if _is_safe_gate_command(payload, REBUILD_COMMAND):
+            try:
+                load_state(root, "lifecycle")
+            except WorkflowError:
+                return 0
+        return _deny(f"TrueDev state is invalid, so changes are blocked: {exc}. {INVALID_STATE_EXITS}")
     if safe_command:
         return 0
     reason = _gate_decision(states, "")
@@ -2491,12 +2646,12 @@ def hook_pre_tool() -> int:
     for other in related_roots(root):
         try:
             other_states = _active_states(other)
-        except BranchMismatchError as exc:
+        except BranchMismatchError:
             # Skipping here let a gate in a sibling worktree be bypassed by moving the
             # gated checkout to another branch. Fail closed, exactly as we do locally.
             return _deny(
                 f"TrueDev lifecycle in the related checkout {other} is bound to another "
-                f"branch; switch back or recover it before mutating: {exc}"
+                "branch; switch back or recover it before mutating."
             )
         except WorkflowError as exc:
             return _deny(
@@ -2692,7 +2847,7 @@ def hook_session_start() -> int:
                     locked_state = load_state(root, workflow)
                     if locked_state is None:
                         continue
-                    require_lifecycle_branch(root, locked_state)
+                    require_lifecycle_branch(root, locked_state, during_rebase=True)
                     if locked_state.get("awaiting_compact"):
                         locked_state["awaiting_compact"] = False
                         _history(locked_state, "compact", locked_state["current_step"], "codex-host")
@@ -2700,11 +2855,11 @@ def hook_session_start() -> int:
                     state = locked_state
             refreshed.append((workflow, state))
         states = refreshed
-    except BranchMismatchError as exc:
+    except BranchMismatchError:
         return _emit(
             {
                 "continue": False,
-                "stopReason": f"TrueDev lifecycle branch mismatch after compaction: {exc}",
+                "stopReason": f"TrueDev lifecycle branch mismatch after compaction: {BRANCH_MISMATCH}.",
                 "systemMessage": "TrueDev workflow is paused until the branch is switched back or recovered.",
             }
         )
@@ -2736,18 +2891,18 @@ def hook_stop() -> int:
         return 0
     try:
         states = _active_states(root)
-    except BranchMismatchError as exc:
+    except BranchMismatchError:
         return _emit(
             {
                 "decision": "block",
-                "reason": f"TrueDev lifecycle branch mismatch. Switch back or recover before ending the workflow turn: {exc}",
+                "reason": f"TrueDev lifecycle branch mismatch at the end of the turn: {BRANCH_MISMATCH}.",
             }
         )
     except WorkflowError as exc:
         return _emit(
             {
                 "decision": "block",
-                "reason": f"TrueDev state is invalid. Repair or recover it before ending the workflow turn: {exc}",
+                "reason": f"TrueDev state is invalid at the end of the turn: {exc}. {INVALID_STATE_EXITS}",
             }
         )
     for workflow, state in states:
@@ -2779,12 +2934,15 @@ def build_parser() -> argparse.ArgumentParser:
     start.add_argument("--slice")
     start.add_argument("--base")
     start.set_defaults(func=lifecycle_start)
-    for name, action in (("gate", "gate"), ("finish", "finish"), ("approve", "approve"), ("complete", "approve")):
+    for name, action in (("gate", "gate"), ("finish", "finish"), ("approve", "approve"), ("complete", "approve"), ("revise", "revise")):
         item = lifecycle_sub.add_parser(name)
         item.add_argument("--step", required=True, choices=LIFECYCLE_STEPS)
         if action == "approve":
             item.add_argument("--user-confirmed", action="store_true")
             item.add_argument("--accept-changes", action="store_true")
+        elif action == "revise":
+            item.add_argument("--reason", required=True, choices=REVISE_REASONS)
+            item.add_argument("--user-confirmed", action="store_true")
         item.set_defaults(
             func=lambda args, action=action: _transition(
                 "lifecycle",
@@ -2792,6 +2950,7 @@ def build_parser() -> argparse.ArgumentParser:
                 args.step,
                 user_confirmed=getattr(args, "user_confirmed", False),
                 accept_changes=getattr(args, "accept_changes", False),
+                reason=getattr(args, "reason", None),
             )
         )
     skip = lifecycle_sub.add_parser("skip")
@@ -2824,7 +2983,11 @@ def build_parser() -> argparse.ArgumentParser:
     abandon = lifecycle_sub.add_parser("abandon")
     abandon.add_argument("--user-confirmed", action="store_true")
     abandon.set_defaults(func=lambda args: abandon_workflow("lifecycle", user_confirmed=args.user_confirmed))
-    lifecycle_sub.add_parser("status").set_defaults(func=lambda _args: print_status("lifecycle"))
+    lifecycle_status = lifecycle_sub.add_parser("status")
+    lifecycle_status.add_argument("--all-changes", action="store_true")
+    lifecycle_status.set_defaults(
+        func=lambda args: print_status("lifecycle", all_changes=args.all_changes)
+    )
     lifecycle_sub.add_parser("validate").set_defaults(func=lambda _args: validate_command("lifecycle"))
     lifecycle_sub.add_parser("archive").set_defaults(func=lambda _args: archive_workflow("lifecycle"))
 
@@ -2836,12 +2999,15 @@ def build_parser() -> argparse.ArgumentParser:
     project_start_parser.add_argument("--from", dest="from_phase", choices=PROJECT_PHASES[:-1])
     project_start_parser.add_argument("--user-confirmed", action="store_true")
     project_start_parser.set_defaults(func=project_start)
-    for name, action in (("gate", "gate"), ("finish", "finish"), ("approve", "approve"), ("complete", "approve")):
+    for name, action in (("gate", "gate"), ("finish", "finish"), ("approve", "approve"), ("complete", "approve"), ("revise", "revise")):
         item = project_sub.add_parser(name)
         item.add_argument("--phase", required=True, choices=PROJECT_PHASES)
         if action == "approve":
             item.add_argument("--user-confirmed", action="store_true")
             item.add_argument("--accept-changes", action="store_true")
+        elif action == "revise":
+            item.add_argument("--reason", required=True, choices=REVISE_REASONS)
+            item.add_argument("--user-confirmed", action="store_true")
         item.set_defaults(
             func=lambda args, action=action: _transition(
                 "project-init",
@@ -2849,9 +3015,14 @@ def build_parser() -> argparse.ArgumentParser:
                 args.phase,
                 user_confirmed=getattr(args, "user_confirmed", False),
                 accept_changes=getattr(args, "accept_changes", False),
+                reason=getattr(args, "reason", None),
             )
         )
-    project_sub.add_parser("status").set_defaults(func=lambda _args: print_status("project-init"))
+    project_status = project_sub.add_parser("status")
+    project_status.add_argument("--all-changes", action="store_true")
+    project_status.set_defaults(
+        func=lambda args: print_status("project-init", all_changes=args.all_changes)
+    )
     project_sub.add_parser("validate").set_defaults(func=lambda _args: validate_command("project-init"))
     project_sub.add_parser("archive").set_defaults(func=lambda _args: archive_workflow("project-init"))
     project_abandon = project_sub.add_parser("abandon")
@@ -2930,6 +3101,9 @@ def use_utf8_output() -> None:
 
 def main(argv: Sequence[str] | None = None) -> int:
     use_utf8_output()
+    # Windows looks for a program in the current directory first, which for a hook is the
+    # repository under review. With this set it runs the installed Git, not a git.exe there.
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
     parser = build_parser()
     args = parser.parse_args(argv)
     try:

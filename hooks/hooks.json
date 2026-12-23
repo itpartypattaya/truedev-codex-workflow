@@ -7,8 +7,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -c \"import os,subprocess,sys; r=os.environ.get('PLUGIN_ROOT',''); p=os.path.join(r,'scripts','truedev_workflow.py'); sys.exit(subprocess.call([sys.executable,p,'hook','session-start']) if os.path.isabs(p) and os.path.isfile(p) else 0)\"",
-            "commandWindows": "python -c \"import os,subprocess,sys; r=os.environ.get('PLUGIN_ROOT',''); p=os.path.join(r,'scripts','truedev_workflow.py'); sys.exit(subprocess.call([sys.executable,p,'hook','session-start']) if os.path.isabs(p) and os.path.isfile(p) else 0)\"",
+            "command": "python3 -I -c \"import os,subprocess,sys; r=os.environ.get('PLUGIN_ROOT',''); p=os.path.join(r,'scripts','truedev_workflow.py'); sys.exit(subprocess.call([sys.executable,'-I',p,'hook','session-start']) if os.path.isabs(p) and os.path.isfile(p) else 0)\"",
+            "commandWindows": "python -I -c \"import os,subprocess,sys; r=os.environ.get('PLUGIN_ROOT',''); p=os.path.join(r,'scripts','truedev_workflow.py'); sys.exit(subprocess.call([sys.executable,'-I',p,'hook','session-start']) if os.path.isabs(p) and os.path.isfile(p) else 0)\"",
             "timeout": 15,
             "statusMessage": "Restoring validated TrueDev workflow state",
             "additionalContextLimit": 1200
@@ -20,8 +20,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -c \"import os,subprocess,sys; r=os.environ.get('PLUGIN_ROOT',''); p=os.path.join(r,'scripts','truedev_workflow.py'); sys.exit(subprocess.call([sys.executable,p,'hook','session-start']) if os.path.isabs(p) and os.path.isfile(p) else 0)\"",
-            "commandWindows": "python -c \"import os,subprocess,sys; r=os.environ.get('PLUGIN_ROOT',''); p=os.path.join(r,'scripts','truedev_workflow.py'); sys.exit(subprocess.call([sys.executable,p,'hook','session-start']) if os.path.isabs(p) and os.path.isfile(p) else 0)\"",
+            "command": "python3 -I -c \"import os,subprocess,sys; r=os.environ.get('PLUGIN_ROOT',''); p=os.path.join(r,'scripts','truedev_workflow.py'); sys.exit(subprocess.call([sys.executable,'-I',p,'hook','session-start']) if os.path.isabs(p) and os.path.isfile(p) else 0)\"",
+            "commandWindows": "python -I -c \"import os,subprocess,sys; r=os.environ.get('PLUGIN_ROOT',''); p=os.path.join(r,'scripts','truedev_workflow.py'); sys.exit(subprocess.call([sys.executable,'-I',p,'hook','session-start']) if os.path.isabs(p) and os.path.isfile(p) else 0)\"",
             "timeout": 15,
             "statusMessage": "Checking for a newer TrueDev Workflow",
             "additionalContextLimit": 400
@@ -35,8 +35,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -c \"import os,subprocess,sys; r=os.environ.get('PLUGIN_ROOT',''); p=os.path.join(r,'scripts','truedev_workflow.py'); sys.exit(subprocess.call([sys.executable,p,'hook','pre-tool']) if os.path.isabs(p) and os.path.isfile(p) else 0)\"",
-            "commandWindows": "python -c \"import os,subprocess,sys; r=os.environ.get('PLUGIN_ROOT',''); p=os.path.join(r,'scripts','truedev_workflow.py'); sys.exit(subprocess.call([sys.executable,p,'hook','pre-tool']) if os.path.isabs(p) and os.path.isfile(p) else 0)\"",
+            "command": "python3 -I -c \"import os,subprocess,sys; r=os.environ.get('PLUGIN_ROOT',''); p=os.path.join(r,'scripts','truedev_workflow.py'); sys.exit(subprocess.call([sys.executable,'-I',p,'hook','pre-tool']) if os.path.isabs(p) and os.path.isfile(p) else 0)\"",
+            "commandWindows": "python -I -c \"import os,subprocess,sys; r=os.environ.get('PLUGIN_ROOT',''); p=os.path.join(r,'scripts','truedev_workflow.py'); sys.exit(subprocess.call([sys.executable,'-I',p,'hook','pre-tool']) if os.path.isabs(p) and os.path.isfile(p) else 0)\"",
             "timeout": 15,
             "statusMessage": "Checking TrueDev workflow gate"
           }
@@ -48,8 +48,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -c \"import os,subprocess,sys; r=os.environ.get('PLUGIN_ROOT',''); p=os.path.join(r,'scripts','truedev_workflow.py'); sys.exit(subprocess.call([sys.executable,p,'hook','stop']) if os.path.isabs(p) and os.path.isfile(p) else 0)\"",
-            "commandWindows": "python -c \"import os,subprocess,sys; r=os.environ.get('PLUGIN_ROOT',''); p=os.path.join(r,'scripts','truedev_workflow.py'); sys.exit(subprocess.call([sys.executable,p,'hook','stop']) if os.path.isabs(p) and os.path.isfile(p) else 0)\"",
+            "command": "python3 -I -c \"import os,subprocess,sys; r=os.environ.get('PLUGIN_ROOT',''); p=os.path.join(r,'scripts','truedev_workflow.py'); sys.exit(subprocess.call([sys.executable,'-I',p,'hook','stop']) if os.path.isabs(p) and os.path.isfile(p) else 0)\"",
+            "commandWindows": "python -I -c \"import os,subprocess,sys; r=os.environ.get('PLUGIN_ROOT',''); p=os.path.join(r,'scripts','truedev_workflow.py'); sys.exit(subprocess.call([sys.executable,'-I',p,'hook','stop']) if os.path.isabs(p) and os.path.isfile(p) else 0)\"",
             "timeout": 15,
             "statusMessage": "Validating TrueDev workflow state"
           }

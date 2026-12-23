@@ -60,8 +60,8 @@ class PluginLayoutTests(unittest.TestCase):
         for event in hooks.values():
             for group in event:
                 for handler in group["hooks"]:
-                    self.assertTrue(handler["command"].startswith('python3 -c "'))
-                    self.assertTrue(handler["commandWindows"].startswith('python -c "'))
+                    self.assertTrue(handler["command"].startswith('python3 -I -c "'))
+                    self.assertTrue(handler["commandWindows"].startswith('python -I -c "'))
                     for launcher in (handler["command"], handler["commandWindows"]):
                         self.assertIn("os.environ.get('PLUGIN_ROOT','')", launcher)
                         # An empty or relative PLUGIN_ROOT must never resolve against the
@@ -79,7 +79,7 @@ class PluginLayoutTests(unittest.TestCase):
             {"cwd": str(ROOT), "tool_name": "Bash", "tool_input": {"command": "echo hi"}}
         )
         for launcher in (handler["command"], handler["commandWindows"]):
-            body = shlex.split(launcher, posix=True)[2]
+            arguments = shlex.split(launcher, posix=True)[1:]
             for label, plugin_root in (
                 ("unset", None),
                 ("empty", ""),
@@ -95,7 +95,7 @@ class PluginLayoutTests(unittest.TestCase):
                         if plugin_root is not None:
                             env["PLUGIN_ROOT"] = plugin_root
                         result = subprocess.run(
-                            [sys.executable, "-c", body],
+                            [sys.executable, *arguments],
                             cwd=temp,
                             env=env,
                             input=payload,

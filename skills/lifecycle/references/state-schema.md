@@ -12,6 +12,10 @@ an OS advisory lock and validates these invariants before every atomic replace:
 - A user gate may be `awaiting_approval`; an automatic step may not.
 - A completed user gate has an ISO-8601 UTC `approved_at` timestamp and exactly one matching,
   ordered approval receipt after its gate receipt.
+- A gate the user sends back with `revise --reason <REASON> --user-confirmed` returns to `in_progress`
+  and leaves a `revise` receipt with actor `user-explicit` and one of the fixed reasons
+  `changes-requested`, `check-failed`, or `evidence-changed`. Its integrity snapshot is dropped, the
+  completed steps keep their approvals, and the step needs a new gate and approval.
 - `COMPONENTS` alone may complete with `outcome: not_applicable` and one deterministic skip receipt
   when the work has no UI surface.
 - In `project-init` only, phases before the confirmed entry phase may complete with
@@ -23,7 +27,9 @@ an OS advisory lock and validates these invariants before every atomic replace:
   at workflow start. Status remains readable and labels a mismatch for recovery. The placeholders
   `(detached)` and `(git-unavailable)` identify no commit, so they can never be recorded by recovery
   and never satisfy the branch guard; a workflow already bound to one stays blocked until it is
-  recovered onto a named branch or abandoned.
+  recovered onto a named branch or abandoned. While a rebase of the recorded branch is unfinished,
+  hooks treat HEAD as still on that branch, so a conflict can be resolved; transitions wait until the
+  rebase ends. After `finished_at` is set the branch is no longer checked.
 - `awaiting_compact` is boolean and is cleared by a validated compact-session hook or an explicit
   `skip-compact --user-confirmed` receipt when the host event is unavailable. That receipt is kept
   and `status` prints it, so a deliberate bypass stays visible for the rest of the run.
@@ -49,7 +55,9 @@ metadata disappears, status and explicitly confirmed recovery or abandonment rem
 the `(git-unavailable)` sentinel; the advisory lock becomes unavailable, but writes remain atomic.
 If the state file
 exists but is malformed or violates an invariant, mutating tool calls are denied until the state is
-recovered or explicitly abandoned. `abandon --user-confirmed` archives the original bytes before
+recovered or explicitly abandoned. When the unreadable file is `lifecycle.json`, the hook lets
+`recover --rebuild` through as well; a denial names the invalid field and never quotes its value.
+`abandon --user-confirmed` archives the original bytes before
 removing active state; it never synthesizes approval history. If no state file exists, the plugin is inert.
 
 Session restoration injects only a small allowlisted summary: workflow name, current enum, status,

@@ -41,11 +41,18 @@ the user's repository.
 - **approve `<STEP>`:** only after the user's latest message explicitly approves that exact gate,
   run `lifecycle complete --step <STEP> --user-confirmed`.
 - **approval refused because the repository changed:** the gate recorded the working tree when it
-  opened. Show the user the listed paths and ask whether those changes are part of what they
-  approve. Add `--accept-changes` only after they say so; otherwise leave the gate open and let them
-  decide what to revert. Never revert, restage, or commit to make the check pass.
+  opened. The message shortens a long list, so read `lifecycle status --all-changes`, show the user
+  every path, and ask whether those changes are part of what they approve. Add `--accept-changes`
+  only after they say so; otherwise leave the gate open and let them decide what to revert. Never
+  revert, restage, or commit to make the check pass.
 - **ambiguous response at a user gate:** do not transition. Name the gate and ask the user to approve
-  it or reject/request revisions to the presented evidence.
+  it or request revisions to the presented evidence.
+- **the user asks for changes at a gate, or their manual check failed:** run
+  `lifecycle revise --step <STEP> --reason <REASON> --user-confirmed`, where `<REASON>` is
+  `changes-requested`, `check-failed`, or `evidence-changed`. The step goes back to `in_progress`,
+  the tools work again, and earlier approvals stay. Do the work inside this step, rerun the checks it
+  affects, present the new evidence, and open the gate again. Never reopen a gate on your own
+  initiative, and never approve one to get past it.
 - **continue/resume:** validate state, then recover the task itself from durable artifacts — the
   slice file named by `status`, its acceptance criteria, and the repository documents it points to.
   A lifecycle started without `--slice` has no slice line: use the `task` line `status` prints, and
@@ -60,7 +67,13 @@ the user's repository.
   --user-confirmed` recreates it. Say first what will be lost: it restarts at the first step and
   every user gate comes back pending, because commits and touched files show that work happened,
   never that anyone approved it. Reconstructing approvals from artifacts would retire the remaining
-  gates in silence, which is the one outcome worse than repeating them.
+  gates in silence, which is the one outcome worse than repeating them. The hooks let this command
+  through only when the lifecycle state is missing or cannot be read, never to skip a readable gate.
+  Quote `<task>` and keep shell characters such as `$`, `;`, and backticks out of it.
+- **a rebase of the lifecycle's branch stopped on a conflict:** HEAD is detached until it ends, and the
+  runner refuses every transition meanwhile. When no gate is open, resolve the conflict and run
+  `git rebase --continue`, or `git rebase --abort`; do not recover or abandon the workflow for it. An
+  open gate still blocks both: ask the user to finish the rebase or to request a revision.
 - **recover after a branch change:** stop mutation, show the recorded and active branches, and use
   `recover --accept-current-branch --user-confirmed` only after explicit approval. Never recover
   onto detached HEAD or a repository whose Git metadata is missing; restore a named branch first, or
@@ -122,9 +135,11 @@ pair when speaking to the user — it is the one the status line prints.
 | Command | What it does |
 | --- | --- |
 | `lifecycle start --task "<task>" --slice "<plan-dir>/slice-NNN-name.md"` | Open a lifecycle for one slice, after the preflight |
-| `lifecycle status` | Where this workflow is: the step table, the open gate, and the one next action |
+| `lifecycle status` | Where this workflow is: the step table, the open gate, the one next command, and when to run it |
+| `lifecycle status --all-changes` | The same, with every path that changed since the gate opened |
 | `lifecycle gate --step <STEP>` | Present the evidence and stop at a user gate |
 | `lifecycle complete --step <STEP> --user-confirmed` | The user's approval of that exact gate. The only thing that clears one |
+| `lifecycle revise --step <STEP> --reason <REASON> --user-confirmed` | The user wants more work before approving. Reopens the step and keeps earlier approvals |
 | `lifecycle finish --step <STEP>` | Close an automatic step whose work is done |
 | `lifecycle skip --step COMPONENTS --reason non-ui` | Record that the slice has no UI surface |
 | `lifecycle skip-compact --user-confirmed` | The user's deliberate bypass of the compact checkpoint. Recorded, and printed by `status` afterwards |
@@ -145,6 +160,7 @@ python3 <RUNNER> lifecycle validate
 python3 <RUNNER> lifecycle finish --step <AUTO_STEP>
 python3 <RUNNER> lifecycle gate --step <USER_GATE>
 python3 <RUNNER> lifecycle complete --step <USER_GATE> --user-confirmed
+python3 <RUNNER> lifecycle revise --step <USER_GATE> --reason <REASON> --user-confirmed
 python3 <RUNNER> lifecycle skip --step COMPONENTS --reason non-ui
 python3 <RUNNER> lifecycle recover --accept-current-branch --user-confirmed
 python3 <RUNNER> lifecycle skip-compact --user-confirmed
@@ -157,6 +173,9 @@ mutating the repository until approval: the runner fingerprints the working tree
 opens and refuses an approval of evidence that has moved since, whether or not hooks are installed.
 `status` names the enforcement in effect on its `enforcement:` line. A vague “continue” does not approve a named gate when the
 decision or consequences are unclear.
+
+`next_action` in `status` is a complete command. Run it only when the condition on the
+`next_action_when` line is true; the line under an open gate is never leave to approve it.
 
 While a gate is open, use only the runner's validation/status commands or its hardened inspection
 commands. Raw shell reads and raw Git inspection remain blocked because Git helpers and PowerShell
@@ -172,7 +191,8 @@ python3 <RUNNER> project-init next-slice [--plan-dir <plan-dir>]
 ```
 
 The file inspector accepts only regular UTF-8 files inside the Git root, rejects symlinks and
-high-confidence credential paths, and caps output size. Git-diff inspection omits those paths and
+high-confidence credential paths, and caps output size. Put a path with spaces, parentheses, or
+brackets in quotes, or the hook refuses the command. Git-diff inspection omits those paths and
 prints the list of what it withheld; treat that list as a gap in the evidence rather than as an
 empty change set. Chaining, redirection, and writes remain blocked.
 
@@ -213,6 +233,10 @@ configuration. Keep the main context focused on the active slice.
 
 ## Closeout
 
-When `CLOSE` is explicitly approved and all authorized actions are complete, mark it approved and run
-`lifecycle archive`. Archiving preserves the validated receipt under `.truedev-workflow/history/` and
+Hooks block every change while the CLOSE gate is open, so the order is fixed. When the user
+explicitly approves `CLOSE`, record it first with
+`lifecycle complete --step CLOSE --user-confirmed`. Then change the slice header to
+`Status: completed`, so that the approved commit includes it, perform the authorized actions, and
+run `lifecycle archive` last. Leaving the branch before archiving is fine: a finished lifecycle no
+longer guards it. Archiving preserves the validated receipt under `.truedev-workflow/history/` and
 removes the active state so `next` can begin another slice.

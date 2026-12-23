@@ -349,20 +349,20 @@ class WorkflowTests(unittest.TestCase):
         plan = self.root / "docs" / "plan"
         plan.mkdir(parents=True)
         (plan / "slice-001-foundation.md").write_text(
-            "# Foundation\n\nDepends on: none\n", encoding="utf-8"
+            "# Foundation\n\nStatus: pending\nDepends on: none\n", encoding="utf-8"
         )
         (plan / "slice-002-api.md").write_text(
-            "# API\n\nDepends on: slice-001\n", encoding="utf-8"
+            "# API\n\nStatus: pending\nDepends on: slice-001\n", encoding="utf-8"
         )
         code, output, error = self.cli("project-init", "validate-slices")
         self.assertEqual(code, 0, error)
         self.assertTrue(json.loads(output)["ok"])
 
         (plan / "slice-001-foundation.md").write_text(
-            "# Foundation\n\nDepends on: slice-002\n", encoding="utf-8"
+            "# Foundation\n\nStatus: pending\nDepends on: slice-002\n", encoding="utf-8"
         )
         (plan / "slice-002-api.md").write_text(
-            "# API\n\nDepends on: slice-001, slice-999\n", encoding="utf-8"
+            "# API\n\nStatus: pending\nDepends on: slice-001, slice-999\n", encoding="utf-8"
         )
         code, output, _ = self.cli("project-init", "validate-slices")
         self.assertEqual(code, 2)
