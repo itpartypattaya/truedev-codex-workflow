@@ -7,9 +7,9 @@ A Codex plugin that keeps a long task from drifting.
 On a task that runs for hours, an agent tends to wander. It edits files nobody asked about, calls
 work finished without running anything, and commits or pushes on its own initiative. TrueDev breaks
 the work into named steps and stops at the ones that matter, waiting for you to say yes out loud.
-Until you do, changes to the repository are blocked — not by the agent promising to behave, but by
-Codex hooks that refuse the tool call, and by a runner that will not record your approval of
-evidence that changed after the gate opened.
+While such a gate is open, changes to the repository are blocked — not by the agent promising to
+behave, but by Codex hooks that refuse the tool call, and by a runner that will not record your
+approval of evidence that changed after the gate opened.
 
 ![TrueDev workflow overview](docs/images/workflow-overview.png)
 
@@ -31,6 +31,8 @@ itself rather than reaching for npm, React, Vitest, Playwright, or a `master` br
 - Codex with plugin and hook support
 - Git
 - Python 3.9 or newer — `python3` on macOS and Linux, `python` on Windows
+- Write access to the repository's `.git` directory: the runner keeps its lock there. In a sandbox
+  that makes `.git` read-only, workflow transitions stop with an error that says so
 
 Codex shows you each hook and asks you to trust it by hash. Without trusted hooks the skills and the
 runner still work and the integrity check still refuses an approval of moved evidence, but nothing
@@ -81,6 +83,10 @@ Approvals happen in conversation. At a gate the skill shows you what it did, sta
 do next, and stops. When you approve that specific step, the skill records it through the runner. A
 vague "go on" does not count as approval when the decision is unclear — you have to name the thing
 you are approving.
+
+If something is not right, say what to change. The skill reopens that step with `revise`, the agent
+can work again, and what you approved earlier stays approved. The step then stops at its gate once
+more.
 
 ## The flow
 
@@ -167,13 +173,14 @@ The skills run these for you. `<RUNNER>` is the bundled script at
 | `project-init status` | Which phase you are on, and the one next action |
 | `project-init complete --phase <PHASE> --user-confirmed` | Your approval on a phase gate. Without it the next phase does not start |
 | `project-init next-slice` | Which slice is ready, and why the others are not |
-| `lifecycle start --task <task> --slice <file>` | Preflight, then open a lifecycle for one slice |
-| `lifecycle status` | The step table, the open gate, and the one next action |
+| `lifecycle start --task <task> --slice <file>` | Open a lifecycle for one slice. The skill runs `git-preflight` before it |
+| `lifecycle status` | The step table, the open gate, the one next command, and when to run it. `--all-changes` lists every path changed since the gate opened |
 | `lifecycle complete --step <STEP> --user-confirmed` | Your approval on a user gate. The only thing that clears one |
+| `lifecycle revise --step <STEP> --reason <REASON> --user-confirmed` | You want more work before approving: `changes-requested`, `check-failed`, or `evidence-changed`. `project-init revise --phase <PHASE>` does the same for a phase |
 | `... complete ... --user-confirmed --accept-changes` | Approve a gate even though the repository changed while it was open, after you have seen the changed paths. Recorded as its own receipt |
 | `lifecycle skip-compact --user-confirmed` | Continue without compacting, on purpose. Recorded, and shown by `status` afterwards |
 | `lifecycle recover --accept-current-branch --user-confirmed` | Rebind a workflow whose branch changed underneath it |
-| `lifecycle recover --rebuild --task <task> --user-confirmed` | Recreate a lost state file. Starts the steps over; every gate comes back pending |
+| `lifecycle recover --rebuild --task <task> --user-confirmed` | Recreate a lost or damaged state file. Starts the steps over; every gate comes back pending |
 | `lifecycle abandon --user-confirmed` | Keep the original state in history and start clean |
 | `detect` / `project-config show` | What this repository is, and the commands you confirmed |
 
@@ -192,9 +199,11 @@ An open gate also covers linked worktrees, enclosing checkouts, and submodules d
 sits inside another one, without being its submodule, is not found from the outer one.
 
 If the state file is damaged, matching tool calls fail closed until you fix it. `abandon
---user-confirmed` saves the original bytes before clearing the workflow. If the branch changed under
-a valid workflow, `recover --accept-current-branch --user-confirmed` rebinds it. With no active
-state, the plugin does nothing at all.
+--user-confirmed` saves the original bytes before clearing the workflow, and `recover --rebuild`
+does the same and starts the lifecycle over. If the branch changed under
+a valid workflow, `recover --accept-current-branch --user-confirmed` rebinds it. A rebase of
+the workflow's own branch that stops on a conflict needs no recovery: the agent can finish or abort it
+unless a gate is open. With no active state, the plugin does nothing at all.
 
 A repository can also outlive its state file — a stray delete, a fresh checkout, a different
 machine. `recover --rebuild --task <task> --user-confirmed` recreates it, and puts the gates back at
@@ -231,7 +240,8 @@ A few details worth knowing; [`SECURITY.md`](SECURITY.md) has the full trust mod
 
 - One launcher serves both platforms. It reads `PLUGIN_ROOT` inside Python and insists on an
   absolute installed path, so a broken installation does nothing instead of running a same-named
-  script out of the repository you are reviewing.
+  script out of the repository you are reviewing. Python starts in isolated mode (`-I`), so a
+  `subprocess.py` or any other module lying in that repository is not imported either.
 - The state directory has to be a real directory inside the repository. A symlink or a Windows
   junction anywhere in that path is refused for reads and writes alike.
 - Stored text carries no line breaks and status prints one field per line, so text from the
@@ -285,13 +295,22 @@ Worth being precise, because the whole pitch is that hooks beat prompts:
   workflow: a transition has to pass validation before it is written, so a step cannot quietly
   demote its own gate. What a model can still do is claim in prose that it ran a check it did not
   run — the state records the transition, not the truth of the work behind it.
+- **Nothing is blocked until a gate is open.** Inside a step the agent edits, commits, and pushes as
+  its Codex permissions allow. The block starts when the agent opens the gate, and opening it is an
+  instruction to the model, not something a hook can force. An agent that never opens the gate is
+  never stopped by one; `lifecycle status` shows which step it is really on.
+- **The hook looks at the session's working directory.** It finds the workflow from the directory
+  Codex reports for the call. When the session was opened in a parent folder or in another
+  repository, a `workdir` argument or a path inside a patch that leads into the gated repository is
+  not noticed. Open the session inside the repository. The integrity check still refuses the
+  approval afterwards.
 - **The pre-tool hook sees only what the host reports.** Hosted tools and specialized tool paths
   may emit no hook event at all, and a matcher that covered every tool would cost roughly half a
   second on each call. What is matched is blocked while a gate is open; what is not matched was
   never claimed to be.
 - **`Bash` is matched, but the runner's own read-only commands pass.** That allowlist is the
-  reason evidence can still be gathered at an open gate. It matches whole commands, so an
-  argument cannot smuggle a second one past it.
+  reason evidence can still be gathered at an open gate. It matches whole commands, and an argument
+  with parentheses, brackets, or spaces has to be quoted, so it cannot smuggle a second one past it.
 - **Everything below the hook layer is prose.** What TEST writes and how REVIEW stages are
   instructions to a model. The hooks bound the sequence, not the content.
 - **Anything with write access can turn it off.** Deleting `.truedev-workflow/` ends enforcement.

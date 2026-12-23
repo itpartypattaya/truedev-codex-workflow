@@ -54,7 +54,10 @@ after the user confirms they compacted the task.
 - Repository roots are resolved before state access, and state is bound to the recorded root.
 - State writes are atomic, use restrictive permissions where supported, and fsync the containing
   directory on platforms that allow it.
-- Invalid active state fails closed for matched mutation tools.
+- Invalid active state fails closed for matched mutation tools. A denial names the field that is wrong
+  and never repeats text from the state file.
+- A gate-exempt command passes only as a whole. Unquoted arguments are limited to letters, digits, and
+  path or branch characters, because PowerShell runs an unquoted parenthesis before the command itself.
 - Compaction injects only allowlisted workflow names, enum values, statuses, a validated slice path,
   and a boolean compact flag. Free-form task, state, and transcript text is not elevated to developer context.
 - Approval transitions require the explicit `--user-confirmed` flag after a named user decision.
@@ -64,7 +67,10 @@ after the user confirms they compacted the task.
   This is auditable workflow evidence, not cryptographic proof of human identity.
 - Hook launchers run only an absolute installed path. An unset or relative `PLUGIN_ROOT` makes the
   launcher inert on every platform; it never falls back to a same-named script inside the repository
-  under review.
+  under review. The launcher and the runner start in Python's isolated mode (`-I`), so neither the
+  session directory nor `PYTHON*` variables add to the import path, and a module in the repository
+  named like a standard one is not imported. On Windows the runner also ignores a `git.exe` lying in
+  the current directory.
 - A gate-exempt command that names the runner by a relative path is judged against the working
   directory of that tool call, which is the directory the command shell will use.
 - Branch placeholders such as `(detached)` and `(git-unavailable)` identify no commit. They are
@@ -89,6 +95,11 @@ after the user confirms they compacted the task.
 - Disabling or declining trust for hooks, or installing the directory edition, removes automatic
   mutation blocking. The integrity check still refuses approval of evidence that changed, but only
   when approval is attempted.
+- Hooks deny nothing until a gate or the compact checkpoint is open. Opening a gate is an instruction
+  to the model, so an agent that never opens one is not stopped.
+- The hook locates the workflow from the working directory reported for the tool call. It does not read
+  a `workdir` argument or the paths inside a patch, so a session opened outside the repository can
+  change a gated one. The integrity check refuses the approval afterwards.
 - A missing or shadowed Python executable prevents hook execution.
 - An agent or external process with direct filesystem access can alter local state outside the
   runner; schema checks detect many but not all malicious environmental changes.

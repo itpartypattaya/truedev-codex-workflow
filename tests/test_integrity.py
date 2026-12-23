@@ -196,10 +196,8 @@ class EditionTests(WorkflowFixture):
         self.cli("lifecycle", "finish", "--step", "PLAN")
         with mock.patch.object(workflow, "hooks_bundled", return_value=False):
             _, status, _ = self.cli("lifecycle", "status")
-            self.assertIn(
-                "next_action: ask the user to compact the session, then skip-compact --user-confirmed",
-                status,
-            )
+            self.assertIn("next_action: lifecycle skip-compact --user-confirmed\n", status)
+            self.assertIn("next_action_when: after the user has compacted the session", status)
             code, _, error = self.cli("lifecycle", "gate", "--step", "COMPONENTS")
             self.assertEqual(code, 2)
             self.assertIn("ask the user to compact", error)

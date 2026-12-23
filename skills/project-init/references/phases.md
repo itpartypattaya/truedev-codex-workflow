@@ -94,7 +94,9 @@ Present phase boundaries and open the PLANNING gate.
 Turn the approved plan into independently deliverable slices. Each slice should be small enough for
 one lifecycle but large enough to produce coherent value.
 
-Create `docs/plan/slice-NNN-<title>.md` containing:
+Create `docs/plan/slice-NNN-<title>.md`. Write `<title>` with ASCII letters, digits, `.`, `_`, and `-`
+only, transliterated when the project is in another script: `lifecycle start` refuses other names. The
+file contains:
 
 - `Status: pending`;
 - owning phase and dependency slice IDs;
@@ -105,9 +107,9 @@ Create `docs/plan/slice-NNN-<title>.md` containing:
 - external approvals or provider dependencies.
 
 Run `project-init validate-slices --plan-dir docs/plan` to reject malformed IDs, missing nodes,
-self-dependencies, and cycles. Present the ordered slice table. Sync to
-an external tracker only after the user explicitly requests that external write. Open the
-DECOMPOSITION gate.
+self-dependencies, cycles, a missing or unknown `Status`, and names that `lifecycle start` refuses.
+Present the ordered slice table. Sync to an external tracker only after the user explicitly requests
+that external write. Open the DECOMPOSITION gate.
 
 ## FINALIZE
 

@@ -28,7 +28,7 @@ change.
   `null` means the project has no such layer. No shell chaining, redirection, or command substitution
   is accepted.
 - `plan_dir` — where slice files live. Defaults to `docs/plan`. Each path component may contain only
-  ASCII letters, digits, `.`, `_`, and `-`.
+  ASCII letters, digits, `.`, `_`, and `-`. Separators are stored as `/` on every platform.
 - `test_setup`, `e2e_setup`, `integration_test` — optional, one grammar each:
   `accepted:<tool>` records that the user agreed to introduce it, `declined:once` means ask again
   at the first slice that adds real logic, `declined:always` means stop offering. Absent means the

@@ -39,6 +39,9 @@ the user's repository.
   to `$lifecycle`. Report its `reason` and `blocked` list when it exits non-zero.
 - **approve `<PHASE>`:** only after the latest user message explicitly approves the exact phase,
   run `project-init complete --phase <PHASE> --user-confirmed`.
+- **the user asks for changes at a gate:** run
+  `project-init revise --phase <PHASE> --reason changes-requested --user-confirmed`. The phase goes
+  back to `in_progress` and earlier approvals stay. Update the artifact and open the gate again.
 - **continue/resume:** validate state and read only the active phase in
   `<SKILL_DIR>/references/phases.md`.
 - **invalid or obsolete state:** infer nothing and do not fabricate approvals. Offer
@@ -77,9 +80,10 @@ python3 <RUNNER> project-init start --project "<name>" --spec "<source>" \
 | --- | --- |
 | `project-init start --project "<name>" --spec "<source>"` | Begin at `INPUT_VALIDATION` |
 | `project-init start ... --from <PHASE> --user-confirmed` | Begin later, adopting the phases whose artifacts already exist |
-| `project-init status` | Which phase you are on, the open gate, and the one next action |
+| `project-init status [--all-changes]` | Which phase you are on, the open gate, the one next command, and when to run it. The flag lists every path changed since the gate opened |
 | `project-init gate --phase <PHASE>` | Present the artifact and stop |
 | `project-init complete --phase <PHASE> --user-confirmed` | The user's approval of that exact phase |
+| `project-init revise --phase <PHASE> --reason <REASON> --user-confirmed` | The user wants more work: `changes-requested`, `check-failed`, or `evidence-changed` |
 | `project-init finish --phase FINALIZE` | Close the last phase |
 | `project-init validate-slices [--plan-dir <plan-dir>]` | Check the decomposition before handing it over |
 | `project-init next-slice [--plan-dir <plan-dir>]` | The first slice whose dependencies are all completed |
@@ -94,6 +98,7 @@ python3 <RUNNER> project-init validate
 python3 <RUNNER> project-init finish --phase FINALIZE
 python3 <RUNNER> project-init gate --phase <USER_PHASE>
 python3 <RUNNER> project-init complete --phase <USER_PHASE> --user-confirmed
+python3 <RUNNER> project-init revise --phase <USER_PHASE> --reason <REASON> --user-confirmed
 python3 <RUNNER> project-init validate-slices --plan-dir docs/plan
 python3 <RUNNER> project-init next-slice --plan-dir docs/plan
 python3 <RUNNER> project-init abandon --user-confirmed
@@ -103,11 +108,11 @@ python3 <RUNNER> project-init archive
 Before opening a gate, ensure the durable artifact contains the decisions and evidence the user is
 approving. Once a gate is open, do not change the repository: the runner fingerprints the working
 tree when the gate opens and refuses approval if it moved, and the optional hooks, when installed,
-also block mutating tools. If approval is refused for that reason, show the user the listed paths
-and add `--accept-changes` only after they accept those changes as part of what they approve.
-Use only the bundled `inspect git-status`, `inspect git-diff`, `inspect file --path <path>`,
-`detect`, and `project-config show` commands for additional evidence while a gate is open; raw
-shell and Git reads are intentionally blocked.
+also block mutating tools. If approval is refused for that reason, show the user every path that
+`project-init status --all-changes` lists and add `--accept-changes` only after they accept those
+changes as part of what they approve. Use only the bundled `inspect git-status`, `inspect git-diff`,
+`inspect file --path <path>`, `detect`, and `project-config show` commands for additional evidence
+while a gate is open; raw shell and Git reads are intentionally blocked.
 
 ## Phase order and artifacts
 
