@@ -40,19 +40,13 @@ stops a change at the moment it is made.
 
 ## Two editions
 
-**The plugin is not in the ChatGPT Plugins Directory. Install it from GitHub, as shown under
-[Install](#install).** OpenAI declined version 1.2.0 on 2026-10-30 without naming a defect, and
-currently limits public listing of skills-only plugins to selected publishers. The directory edition is
-kept ready in case that changes; the details are in
-[`docs/public-submission.md`](docs/public-submission.md).
-
-| | GitHub edition | Directory edition (not listed yet) |
+| | GitHub edition | Directory edition |
 | --- | --- | --- |
 | Skills and runner | Yes | Yes, with the runner copied into each skill |
 | Gate integrity check | Yes | Yes |
 | Codex hooks | Yes — changes are refused as they happen | No — the directory does not accept lifecycle hooks yet |
 | Compact checkpoint | Cleared by the host's compact event | You compact, then confirm with `skip-compact --user-confirmed` |
-| Update notice | At session start | None; the directory would handle updates |
+| Update notice | At session start | None |
 
 Both are built from this repository by `scripts/package_plugin.py`. `lifecycle status` names the
 edition in effect on its `enforcement:` line, so you never have to guess which guard is running.
