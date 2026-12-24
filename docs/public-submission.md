@@ -4,10 +4,47 @@ This document is the handoff for submitting the **directory edition** of TrueDev
 universal Plugins Directory through the **Skills only** path. It separates repository evidence from
 Platform actions that only the verified publisher can complete.
 
-Requirements were checked against the OpenAI developer documentation on 2026-10-06:
+Package requirements were checked against the OpenAI developer documentation on 2026-10-06:
 [Submit plugins](https://developers.openai.com/plugins/deploy/submission),
 [Plugin guidelines](https://developers.openai.com/plugins/plugin-guidelines), and
-[Submission errors](https://developers.openai.com/plugins/deploy/submission-errors).
+[Submission errors](https://developers.openai.com/plugins/deploy/submission-errors). Eligibility was
+checked on 2026-12-24 through search excerpts of the pages linked below, not the full pages; read them
+again before acting.
+
+## Current status: not listed
+
+**Version 1.2.0 was rejected on 2026-10-30. Do not upload another ZIP until OpenAI confirms that this
+publisher is eligible.** The plugin is installed from GitHub only.
+
+- **Reason given.** "For now, the directory is focused on plugins that bring specialized capabilities
+  and connected experiences to ChatGPT." The letter names no defect in the code, metadata, or listing.
+  Both skills show "Checks passed" in the portal. OpenAI Support confirmed on 2026-12-20 that the
+  "Changes required" label comes from this decision; it did not confirm a scan of the whole ZIP.
+- **Who may publish.** OpenAI limits public submission of plugins that contain only skills to
+  [selected publishers](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt). Verification
+  alone does not make a publisher eligible. We found no published criteria and no reopening date.
+- **An MCP server is not a way around it.** One
+  [cannot be added](https://developers.openai.com/plugins/deploy/submission) to an existing skills-only
+  plugin, and a local one is limited to
+  [approved partners](https://developers.openai.com/plugins/deploy/desktop-only). A remote server would
+  not reach the user's local Git repository, which this plugin works on.
+
+### Appeal
+
+The publisher appeals by replying to the rejection email, with a rationale and any new information.
+Ask for three things: reconsideration, the eligibility criteria for skills-only publishers and how to
+apply, and whether to keep the existing submission or send a new version.
+
+### Before submitting again
+
+Only once OpenAI confirms eligibility:
+
+1. Recheck the requirements above and update this document.
+2. Bump the version. `main` holds security fixes that 1.2.1 does not; see `CHANGELOG.md`.
+3. Rerun the evals on the release code. The published evidence predates those changes, so
+   `validate_release.py --require-current-evidence` fails. The run is paid: get the owner's approval.
+   Commit the new evidence, then tag the release.
+4. Follow [Build and verify](#build-and-verify) and [Publisher-owned steps](#publisher-owned-steps).
 
 ## Why a separate edition
 
@@ -102,7 +139,8 @@ that exact ZIP in Codex has shown both skills loading and `lifecycle status` rep
 
 ## Publisher-owned steps
 
-These cannot be proven by repository tests:
+These cannot be proven by repository tests, and they wait for the eligibility described in
+[Current status](#current-status-not-listed):
 
 - verify the individual identity **Anton Vaskov** in the OpenAI Platform organization settings;
 - use an organization where you are owner or hold **Apps Management Write**;

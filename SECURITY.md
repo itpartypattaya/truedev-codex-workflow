@@ -28,9 +28,9 @@ every tool call including read-only ones. The enumerated default keeps read-heav
 responsive; `.*` is the safer setting for an untrusted repository.
 
 The plugin ships in two editions. The full edition, installed from the GitHub marketplace, bundles
-the hooks described above. The directory edition, distributed through the ChatGPT Plugins Directory,
-bundles no hooks, because the directory does not accept lifecycle hooks; nothing there stops a tool
-call while a gate is open. Both editions run the gate integrity check below, and `lifecycle status`
+the hooks described above. The directory edition, built for the ChatGPT Plugins Directory but not
+listed there, bundles no hooks, because the directory does not accept lifecycle hooks; nothing there
+stops a tool call while a gate is open. Both editions run the gate integrity check below, and `lifecycle status`
 reports which enforcement is in effect.
 
 When a gate opens, the runner records `HEAD` and a Git tree id of every non-ignored file, hashed

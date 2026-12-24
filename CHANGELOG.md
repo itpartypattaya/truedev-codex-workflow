@@ -87,6 +87,9 @@ versioning follows [Semantic Versioning](https://semver.org/).
 - `AGENTS.md` names the receipts of adopted and skipped gates, which carry no `approved_at`, and the
   release step.
 - The lifecycle skill says how to resume a workflow that was started without a slice file.
+- Both READMEs and `SECURITY.md` say that the plugin is not in the ChatGPT Plugins Directory and is
+  installed from GitHub. `docs/public-submission.md` records the rejection of 1.2.0, who may publish
+  skills-only plugins, how to appeal, and what has to happen before another submission.
 
 ## [1.2.1] — 2026-12-06
 
