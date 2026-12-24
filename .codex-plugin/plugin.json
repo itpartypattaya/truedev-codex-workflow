@@ -1,6 +1,6 @@
 {
   "name": "truedev-workflow",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "description": "A gated, file-backed product and engineering workflow for long-running Codex tasks.",
   "author": {
     "name": "Anton Vaskov",
@@ -44,7 +44,7 @@
   "extensions": {
     "com.openai": {
       "publication": {
-        "release_notes": "Directory edition: a skills-only package without lifecycle hooks, where every approval gate is held by the runner's working-tree integrity check. Both editions now refuse to approve a gate whose evidence changed after it opened, hold every transition while the compact checkpoint is open, and are gated to Codex."
+        "release_notes": "An open gate can now be sent back to work with `revise` instead of being approved or abandoned, `next_action` prints the exact command to run, and `status --all-changes` lists every path that moved. Hooks start Python in isolated mode, so a repository's own files can no longer run inside them; hook hashes changed and need to be trusted again in the GitHub edition."
       }
     }
   }
