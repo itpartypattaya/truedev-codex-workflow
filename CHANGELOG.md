@@ -6,6 +6,8 @@ versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-12-24
+
 ### Added
 - `lifecycle revise --step <STEP>` and `project-init revise --phase <PHASE>` with
   `--reason changes-requested|check-failed|evidence-changed --user-confirmed` send an open gate back to
