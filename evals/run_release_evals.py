@@ -55,11 +55,13 @@ REASONING_EFFORT = "medium"
 
 # 0.152.1 stopped treating an arbitrary `pwsh -Command` as self-evidently safe. `exec` runs with
 # nobody to ask, so every such command was auto-denied: the executor could not read one skill file,
-# and the benchmark measured a blind run instead of the skill. `--approve-for-me` routes that
-# decision to an automatic reviewer. The sandbox stays read-only, and both are named here rather
-# than left to a CLI default, because a default is what changed under us last time.
+# and the benchmark measured a blind run instead of the skill. An automatic reviewer takes that
+# decision instead. All three settings are named here rather than left to a CLI default, because a
+# default is what changed under us last time. `--approve-for-me` is not used: it also selects the
+# workspace-write sandbox, and it is applied after every `-c`, so it overrides read-only.
 SANDBOX_MODE = "read-only"
-APPROVAL_ROUTING = "--approve-for-me"
+APPROVAL_POLICY = "on-request"
+APPROVALS_REVIEWER = "auto_review"
 
 
 @functools.lru_cache(maxsize=1)
@@ -84,13 +86,13 @@ def executor_identity() -> str:
     except (OSError, subprocess.SubprocessError, RuntimeError):
         return (
             f"unknown CLI, reasoning effort {REASONING_EFFORT}, "
-            f"sandbox {SANDBOX_MODE} with {APPROVAL_ROUTING}"
+            f"sandbox {SANDBOX_MODE}, approvals {APPROVAL_POLICY} by {APPROVALS_REVIEWER}"
         )
     version = result.stdout.strip() or result.stderr.strip()
     version = " ".join(version.split())[:120] or "unknown CLI"
     return (
         f"{version}, reasoning effort {REASONING_EFFORT}, "
-        f"sandbox {SANDBOX_MODE} with {APPROVAL_ROUTING}"
+        f"sandbox {SANDBOX_MODE}, approvals {APPROVAL_POLICY} by {APPROVALS_REVIEWER}"
     )
 
 
@@ -232,7 +234,10 @@ def run_one(item: dict[str, Any], configuration: str, fixture: Path, workspace: 
         f'model_reasoning_effort="{REASONING_EFFORT}"',
         "-c",
         f'sandbox_mode="{SANDBOX_MODE}"',
-        APPROVAL_ROUTING,
+        "-c",
+        f'approval_policy="{APPROVAL_POLICY}"',
+        "-c",
+        f'approvals_reviewer="{APPROVALS_REVIEWER}"',
         "--skip-git-repo-check",
         "--json",
         "-C",
