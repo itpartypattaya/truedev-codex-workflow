@@ -150,6 +150,31 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "without completed runs"):
             grader.metric([])
 
+    def test_eval_executor_stays_read_only_after_codex_expands_its_flags(self) -> None:
+        # Codex applies `-c` in order and then adds what `--approve-for-me` stands for, so that
+        # flag turned the read-only sandbox named before it into workspace-write.
+        runner = load_eval_script("run_release_evals")
+        item = {"id": "sandbox", "prompt": "fixture", "assertions": []}
+        with tempfile.TemporaryDirectory() as temp:
+            with mock.patch.object(runner, "codex_command", return_value=["codex"]), mock.patch.object(
+                runner.subprocess, "run", return_value=runner.subprocess.CompletedProcess([], 1, "", "")
+            ) as run:
+                with self.assertRaises(RuntimeError):
+                    runner.run_one(item, "with_skill", Path(temp), Path(temp) / "workspace")
+        command = next(call.args[0] for call in run.call_args_list if "exec" in call.args[0])
+        overrides = [command[index + 1] for index, value in enumerate(command) if value == "-c"]
+        if "--approve-for-me" in command:
+            overrides += [
+                'approvals_reviewer="auto_review"',
+                'approval_policy="on-request"',
+                'sandbox_mode="workspace-write"',
+            ]
+        effective = dict(override.split("=", 1) for override in overrides)
+        self.assertEqual(effective["sandbox_mode"], '"read-only"')
+        # Without a reviewer `exec` denies every command that needs approval: a blind run.
+        self.assertEqual(effective["approval_policy"], '"on-request"')
+        self.assertEqual(effective["approvals_reviewer"], '"auto_review"')
+
     def test_eval_rerun_cannot_accept_a_stale_response(self) -> None:
         runner = load_eval_script("run_release_evals")
         item = {"id": "stale-output", "prompt": "fixture", "assertions": []}

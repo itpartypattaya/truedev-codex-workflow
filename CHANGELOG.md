@@ -73,6 +73,8 @@ versioning follows [Semantic Versioning](https://semver.org/).
 - `detect` fills the commands a mixed repository leaves open from its other stacks, so a Go service
   beside a `package.json` without tests reports `go test ./...` instead of an offer to add Vitest.
 - `--resume` reruns evals after a change to the eval runner itself.
+- The eval runner asks for the read-only sandbox in a way Codex keeps. `--approve-for-me` also selects
+  workspace-write and is applied last, so it overrode read-only wherever that sandbox is available.
 - `validate_release.py --require-current-evidence` compares the code with the commit the benchmark names
   instead of trusting any clean-looking SHA under the same version. It fails, naming the files, when
   the runner, the skills, or the eval inputs changed since, uncommitted edits included, and when the
