@@ -6,19 +6,21 @@ versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.1] — 2026-12-27
+
 ### Fixed
+- On Python 3.9 and 3.10 the runner refused a UTC time written with `Z`, the form
+  `references/project-config.md` shows for `adopted_at`, so a hand-written `truedev.project.json`
+  did not load there. Files written by `project-config init` were not affected.
 - The evals run without the maintainer's own instructions. Every run behind the 1.3.0 evidence, the
   judge included, carried a personal `AGENTS.md` and this repository's contributor rules, so
   "without skill" was not a plain Codex. Runs now use a separate Codex home and a project outside any
-  repository. The next results are not directly comparable with the 1.3.0 ones.
+  repository. The 1.3.1 results are not directly comparable with the 1.3.0 ones.
 - The benchmark counts tool calls, which it reported as 0, and publishes the warnings Codex printed.
 - Local paths and account names are removed from the published eval files automatically.
 - The second-opinion case asks for the SCOPE message instead of an open gate, which a read-only run
   cannot reach.
 - The benchmark report no longer names `review.html`.
-- On Python 3.9 and 3.10 the runner refused a UTC time written with `Z`, the form
-  `references/project-config.md` shows for `adopted_at`, so a hand-written `truedev.project.json`
-  did not load there. Files written by `project-config init` were not affected.
 
 ## [1.3.0] — 2026-12-27
 
