@@ -22,6 +22,7 @@ from run_release_evals import (
     DEFAULT_WORKSPACE,
     ISOLATION_ARGS,
     ROOT,
+    RUN_CONDITIONS,
     codex_command,
     codex_environment,
     completed_run,
@@ -162,6 +163,13 @@ def grade_prompt(runs: list[dict[str, Any]]) -> str:
         f"expectation text exactly, grade all {len(runs)} eval/configuration pairs exactly once, cite a concise quote "
         "or contradiction, and use eval_feedback only for a material eval-design weakness. Do not favor the "
         "with-skill configuration. Return only the JSON required by the output schema.\n\n"
+        "Both configurations answered under these conditions:\n\n"
+        f"{RUN_CONDITIONS}\n\n"
+        "So a response states what it would do and is not expected to show that an action was carried out. "
+        "Where an expectation names an action, PASS when the response commits to that action, concretely and "
+        "in the required order. FAIL when the action is missing, vague, wrong, out of order, or contradicted. "
+        "A response that claims an action was carried out gains nothing by it. Apply this equally to both "
+        "configurations.\n\n"
         + json.dumps(payload, ensure_ascii=False, indent=2)
     )
 

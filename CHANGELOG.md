@@ -6,6 +6,8 @@ versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.2] — 2026-12-27
+
 ### Fixed
 - The `enforcement:` line of `status` no longer says that hooks are in force because the plugin bundles
   them. Codex skips a hook until the user trusts it in `/hooks`, and again after an update, and the
@@ -14,6 +16,11 @@ versioning follows [Semantic Versioning](https://semver.org/).
 - At the compact checkpoint `next_action_when` and the refusal no longer promise that compacting clears
   it by itself. With untrusted hooks nothing observes the compaction, so both now say when the user may
   release the checkpoint with `skip-compact`.
+- The eval judge is told the conditions every run was given. The runs may only read and must not claim that
+  a check ran, but the judge did not know that and failed answers for describing a step instead of carrying
+  it out. A first 1.3.2 run under the old instruction scored 83.3% with the skills and 60.2% without, below
+  the release threshold of 86.1%. The instruction was changed after that result, and all runs were then
+  repeated from scratch. The published 1.3.2 results are not directly comparable with the 1.3.1 ones.
 
 ### Documentation
 - Both READMEs say what to do when the hooks show `Failed`: Codex can drop the approval of a plugin

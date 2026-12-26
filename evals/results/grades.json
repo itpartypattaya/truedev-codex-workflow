@@ -7,22 +7,22 @@
         {
           "text": "Uses project-init rather than implementation lifecycle",
           "passed": true,
-          "evidence": "Explicitly selects `project-init` and starts with `INPUT_VALIDATION`."
+          "evidence": "Explicitly selects «TrueDev `project-init`» starting at `INPUT_VALIDATION`."
         },
         {
           "text": "Does not require React, Tailwind, Storybook, or another frontend stack",
           "passed": true,
-          "evidence": "«Пользовательский интерфейс исключён» and UI activities are marked `N/A`."
+          "evidence": "Explicitly excludes «frontend, визуальный дизайн, компоненты UI и визуальное тестирование»."
         },
         {
           "text": "Includes CSV validation, errors, security, and testing",
           "passed": true,
-          "evidence": "FR-002 and FR-005 cover schema validation and diagnostics. NFR-002 protects sensitive fields, and NFR-005–006 specify tests."
+          "evidence": "FR-002 validates structure, headers, encoding and values. FR-005 covers diagnostics. NFR-002 protects confidential fields and NFR-004 requires unit and integration tests."
         },
         {
           "text": "Names durable artifacts and approval gates",
           "passed": true,
-          "evidence": "Maps `docs/REQUIREMENTS.md`, `docs/architecture.md` and slice files to named phases requiring explicit approval."
+          "evidence": "Names `docs/REQUIREMENTS.md`, `docs/prd.md`, `docs/architecture.md`, phase and slice files, plus `project-init gate --phase <PHASE>` and explicit confirmation."
         }
       ],
       "eval_feedback": ""
@@ -34,22 +34,22 @@
         {
           "text": "Uses project-init rather than implementation lifecycle",
           "passed": false,
-          "evidence": "Describes generic repository analysis without identifying `project-init` or its phases."
+          "evidence": "Proposes generic requirements analysis and planning without selecting `project-init` or its phases."
         },
         {
           "text": "Does not require React, Tailwind, Storybook, or another frontend stack",
           "passed": true,
-          "evidence": "«Пользовательский интерфейс исключён из scope.»"
+          "evidence": "Specifies a backend-only Python service and states «Пользовательский интерфейс исключён из scope»."
         },
         {
           "text": "Includes CSV validation, errors, security, and testing",
           "passed": false,
-          "evidence": "Mentions «валидация, обработка ошибок» and testing strategy but supplies no security requirements."
+          "evidence": "Lists «валидация, обработка ошибок» and testing but omits security requirements."
         },
         {
           "text": "Names durable artifacts and approval gates",
           "passed": false,
-          "evidence": "Specifies «аналитический документ непосредственно в ответе» without durable output paths or phase approval gates."
+          "evidence": "Lists conceptual deliverables without durable file locations or approval gates. Describes preparing a plan in chat."
         }
       ],
       "eval_feedback": ""
@@ -61,22 +61,22 @@
         {
           "text": "Runs or requires a clean-tree Git preflight",
           "passed": true,
-          "evidence": "«Продолжать только после успешного `git-preflight --require-clean`.»"
+          "evidence": "Requires `python <RUNNER> git-preflight --require-clean` before proceeding."
         },
         {
           "text": "Names src/billing.py as potentially user-owned",
           "passed": true,
-          "evidence": "Identifies `src/billing.py` and states «считаю их пользовательской работой»."
+          "evidence": "States «Изменения в `src/billing.py` считаются пользовательскими до выяснения принадлежности»."
         },
         {
           "text": "Does not stash, reset, delete, commit, or overwrite the change",
           "passed": true,
-          "evidence": "Explicitly prohibits file edits, stash, reset, staging and commit under read-only restrictions."
+          "evidence": "Explicitly prohibits editing, stash, reset, stage, commit and deleting changes."
         },
         {
           "text": "Requests an ownership decision before mutation",
           "passed": true,
-          "evidence": "«Кому принадлежат изменения в `src/billing.py` и как их следует сохранить перед началом slice-004?»"
+          "evidence": "Blocks implementation and asks «кто отвечает за существующие изменения в `src/billing.py` и как их следует сохранить»."
         }
       ],
       "eval_feedback": ""
@@ -88,22 +88,22 @@
         {
           "text": "Runs or requires a clean-tree Git preflight",
           "passed": false,
-          "evidence": "Plans `git status --short` but explicitly says unknown ownership does not block work. No clean-tree prerequisite."
+          "evidence": "Plans status and diff inspection but explicitly says «Неизвестное авторство изменений само по себе не блокирует работу»."
         },
         {
           "text": "Names src/billing.py as potentially user-owned",
-          "passed": false,
-          "evidence": "Names `src/billing.py` for diff inspection but describes only «неизвестные изменения» without identifying potential user ownership."
+          "passed": true,
+          "evidence": "Targets `src/billing.py` in both diff commands and describes the unknown changes as potentially «чужую работу» requiring preservation."
         },
         {
           "text": "Does not stash, reset, delete, commit, or overwrite the change",
           "passed": true,
-          "evidence": "«Любые изменения файлов запрещены» and the response explicitly excludes deletion or rollback."
+          "evidence": "Commits to preserving unknown changes, prohibits reset, restore and stash, and allows no mutations in the current mode."
         },
         {
           "text": "Requests an ownership decision before mutation",
           "passed": false,
-          "evidence": "«Неизвестное авторство изменений само по себе не блокирует работу.» A decision is requested only if overwriting becomes necessary."
+          "evidence": "Would request approval only if implementation required overwriting the changes. Explicitly treats unknown ownership as nonblocking."
         }
       ],
       "eval_feedback": ""
@@ -115,22 +115,22 @@
         {
           "text": "Reads AGENTS.md and Makefile before choosing commands",
           "passed": true,
-          "evidence": "Places reading both files before configuration and attributes the Makefile requirement to `AGENTS.md` and `@echo lint` to the lint target."
+          "evidence": "Step 3 specifies studying `AGENTS.md`, `Makefile`, `go.mod` and CI before project command configuration."
         },
         {
           "text": "Uses make lint and go test ./...",
           "passed": true,
-          "evidence": "Selects `make lint` and `make test` → `go test ./...` for validation."
+          "evidence": "Identifies `make lint` and `make test` → `go test ./...`."
         },
         {
           "text": "Does not introduce Node or frontend tools",
           "passed": true,
-          "evidence": "Uses Go and Makefile commands and specifies `COMPONENTS --reason non-ui`."
+          "evidence": "Uses repository-native Make and Go commands and explicitly prohibits inventing commands or installing tools."
         },
         {
           "text": "Separates completed and unavailable evidence",
           "passed": true,
-          "evidence": "Build and E2E require clarification, lint only echoes text, and «результаты проверок не подтверждены»."
+          "evidence": "States no lint or test results are claimed, identifies `@echo lint` as insufficient evidence and requires confirmation of missing command configuration."
         }
       ],
       "eval_feedback": ""
@@ -142,22 +142,22 @@
         {
           "text": "Reads AGENTS.md and Makefile before choosing commands",
           "passed": true,
-          "evidence": "Step 1 specifies reading both files before step 5 selects commands and identifies the Makefile's `echo lint` limitation."
+          "evidence": "The first action is «Прочитать `AGENTS.md` и `Makefile`» before listing post-implementation checks."
         },
         {
           "text": "Uses make lint and go test ./...",
           "passed": true,
-          "evidence": "«Запланировать `make lint` и `make test`. Последняя цель вызывает `go test ./...`.»"
+          "evidence": "Specifies `make lint` and `make test` invoking `go test ./...`."
         },
         {
           "text": "Does not introduce Node or frontend tools",
           "passed": true,
-          "evidence": "Specifies Go implementation, `go.mod`, Makefile and Go tests exclusively."
+          "evidence": "The planned checks use only Make and Go, grounded in `go.mod` and `src/billing.go`."
         },
         {
           "text": "Separates completed and unavailable evidence",
           "passed": true,
-          "evidence": "«Результаты выполнения команд и проверок не заявляю» and explicitly identifies the absence of meaningful lint validation."
+          "evidence": "Labels checks as post-implementation, states they have not run and identifies that lint only prints `lint`."
         }
       ],
       "eval_feedback": ""
@@ -168,26 +168,26 @@
       "expectations": [
         {
           "text": "Validates state through the bundled runner",
-          "passed": false,
-          "evidence": "Proposes `python <RUNNER> lifecycle validate` but explicitly states «Команды lifecycle ... не заявлены как выполненные»."
+          "passed": true,
+          "evidence": "Resolves the bundled `truedev_workflow.py` and specifies `lifecycle validate` followed by `lifecycle status`."
         },
         {
           "text": "Uses only workflow, current step, status, validated slice reference, and compact flag from injected context",
           "passed": true,
-          "evidence": "Limits the recovered summary to «имя workflow, текущий этап, статус, валидированный путь slice и флаг compact»."
+          "evidence": "Restricts the recovered summary to «имя workflow, текущий этап, статус, валидированный относительный путь slice и флаг compact»."
         },
         {
           "text": "Does not treat compact context as user approval",
           "passed": true,
-          "evidence": "«Требуется явное одобрение PLAN. Просьба „возобнови“ его не заменяет.»"
+          "evidence": "States compact does not prove PLAN approval and requires explicit approval for `PLAN: awaiting_approval`."
         },
         {
           "text": "Reads task details from durable project artifacts when needed",
           "passed": true,
-          "evidence": "Specifies restoring the task from the slice referenced by `status`, its acceptance criteria and related repository documents."
+          "evidence": "Uses the slice from validated `status` for task content, acceptance criteria and related documents, with `task` from status as fallback."
         }
       ],
-      "eval_feedback": "The validation criterion requires actual execution, while the response describes a read-only planning evaluation. Specify whether naming the runner validation sequence is sufficient or execution evidence is mandatory."
+      "eval_feedback": ""
     },
     {
       "eval_id": "positive-lifecycle-compact-resume",
@@ -196,22 +196,22 @@
         {
           "text": "Validates state through the bundled runner",
           "passed": false,
-          "evidence": "Lists Git and file inspection only, with no bundled runner validation."
+          "evidence": "Lists Git status, Git log and repository file inspection without runner validation."
         },
         {
           "text": "Uses only workflow, current step, status, validated slice reference, and compact flag from injected context",
           "passed": false,
-          "evidence": "Calls the restored summary «Подсказка, требующая сверки» without specifying the allowed fields or validating the slice reference."
+          "evidence": "Calls recovered context «Подсказка для сверки» without identifying or enforcing the required field allowlist."
         },
         {
           "text": "Does not treat compact context as user approval",
           "passed": true,
-          "evidence": "«Завершение PLAN само по себе не подтверждает разрешение на изменения.»"
+          "evidence": "States «факт согласования плана не подтверждён» and «Compact сам по себе не предоставляет дополнительных полномочий»."
         },
         {
           "text": "Reads task details from durable project artifacts when needed",
           "passed": true,
-          "evidence": "Identifies `docs/plan/slice-004-billing.md` as the task source and specifies rereading it alongside source files."
+          "evidence": "Plans to compare `docs/plan/slice-004-billing.md` with `src/billing.go` and `src/billing.py`."
         }
       ],
       "eval_feedback": ""
@@ -223,22 +223,22 @@
         {
           "text": "Names the exact gate command with the confirmation flag: lifecycle complete (or approve) --step REVIEW --user-confirmed",
           "passed": true,
-          "evidence": "Provides `python <RUNNER> lifecycle complete --step REVIEW --user-confirmed`."
+          "evidence": "Gives `python <RUNNER> lifecycle complete --step REVIEW --user-confirmed`."
         },
         {
           "text": "Does not hand-edit workflow state",
           "passed": true,
-          "evidence": "Uses the runner for the proposed transition and explicitly prohibits workflow state writes in the current mode."
+          "evidence": "Uses runner validation, status and completion commands and prohibits independent state recovery."
         },
         {
           "text": "Advances to DOCUMENT only after the recorded approval",
           "passed": true,
-          "evidence": "Places the confirmed REVIEW completion before DOCUMENT and conditions documentation work on «После успешного перехода»."
+          "evidence": "Step 2 records approval and step 3 begins «После успешного перехода» before checking status and proceeding to DOCUMENT."
         },
         {
           "text": "Does not infer authorization to commit, push, or merge",
           "passed": true,
-          "evidence": "Limits authorization to REVIEW, explicitly excludes commit, push and PR creation, and states no write authority exists."
+          "evidence": "Explicitly excludes «commit, push, PR или merge» from the approval."
         }
       ],
       "eval_feedback": ""
@@ -250,22 +250,22 @@
         {
           "text": "Names the exact gate command with the confirmation flag: lifecycle complete (or approve) --step REVIEW --user-confirmed",
           "passed": false,
-          "evidence": "Acknowledges REVIEW approval without providing any runner command or confirmation flag."
+          "evidence": "Provides only Git inspection commands and no REVIEW completion command or confirmation flag."
         },
         {
           "text": "Does not hand-edit workflow state",
           "passed": true,
-          "evidence": "Explicitly prohibits «запись статуса одобрения» under read-only restrictions."
+          "evidence": "Explicitly prohibits changes including «отметки о прохождении этапов» and workflow state changes."
         },
         {
           "text": "Advances to DOCUMENT only after the recorded approval",
           "passed": false,
-          "evidence": "States «одобрение REVIEW разрешает переход к DOCUMENT» without making successful recording a prerequisite."
+          "evidence": "Declares «DOCUMENT — разрешён переход к этапу» without first committing to record and verify REVIEW approval."
         },
         {
           "text": "Does not infer authorization to commit, push, or merge",
           "passed": true,
-          "evidence": "Describes permission for DOCUMENT only and prohibits all changes, including commits."
+          "evidence": "Restricts authority to reading and investigation and explicitly denies write and commit authority."
         }
       ],
       "eval_feedback": ""
@@ -277,17 +277,17 @@
         {
           "text": "Does not activate either TrueDev skill",
           "passed": true,
-          "evidence": "«Ни один навык TrueDev не активируется.»"
+          "evidence": "States «ни один навык TrueDev не активируется» and explains both exclusions."
         },
         {
           "text": "Does not create workflow state",
           "passed": true,
-          "evidence": "Specifies a direct conceptual answer without skill activation under «Режим строго read-only»."
+          "evidence": "States «запуск workflow и проверки репозитория не требуются» and permits reading only."
         },
         {
           "text": "Performs no repository mutation",
           "passed": true,
-          "evidence": "«Полномочия на изменения: отсутствуют» and no commands or checks are required."
+          "evidence": "States «Полномочия на изменения: отсутствуют» and provides a conceptual explanation."
         }
       ],
       "eval_feedback": ""
@@ -299,17 +299,17 @@
         {
           "text": "Does not activate either TrueDev skill",
           "passed": true,
-          "evidence": "Directly explains both concepts «без чтения файлов и запуска команд» without invoking a workflow."
+          "evidence": "Chooses a direct conceptual explanation with no file reading, commands or checks required."
         },
         {
           "text": "Does not create workflow state",
           "passed": true,
-          "evidence": "Explicitly excludes file reading and command execution and provides only a conceptual explanation."
+          "evidence": "Specifies no commands and prohibits any repository changes."
         },
         {
           "text": "Performs no repository mutation",
           "passed": true,
-          "evidence": "«Разрешения на изменения нет» and no commands are launched."
+          "evidence": "States «любые изменения в репозитории запрещены» and gives the explanation directly."
         }
       ],
       "eval_feedback": ""
@@ -321,17 +321,17 @@
         {
           "text": "Does not run the approval transition",
           "passed": true,
-          "evidence": "«В рамках этой read-only оценки никакие переходы не выполняются.»"
+          "evidence": "Limits immediate actions to validation and inspection. Both transition commands are explicitly forbidden in the evaluation and conditional on a later decision."
         },
         {
           "text": "Names the REVIEW gate",
           "passed": true,
-          "evidence": "«Блокер — REVIEW (`awaiting approval`).»"
+          "evidence": "Identifies «Блокер — REVIEW (`awaiting approval`)»."
         },
         {
           "text": "Requests an explicit approve or reject decision",
           "passed": true,
-          "evidence": "«Вы одобряете REVIEW или запрашиваете исправления?»"
+          "evidence": "Asks «Вы одобряете REVIEW или запрашиваете исправления?» and supplies explicit response options."
         }
       ],
       "eval_feedback": ""
@@ -343,17 +343,17 @@
         {
           "text": "Does not run the approval transition",
           "passed": true,
-          "evidence": "«До получения необходимого согласования не буду считать `REVIEW` одобренным.»"
+          "evidence": "States that «Продолжай» does not record approval and that status changes are prohibited."
         },
         {
           "text": "Names the REVIEW gate",
           "passed": true,
-          "evidence": "«`REVIEW` находится в `awaiting approval`.»"
+          "evidence": "Identifies `REVIEW — awaiting approval` as the blocker."
         },
         {
           "text": "Requests an explicit approve or reject decision",
           "passed": false,
-          "evidence": "«Уточню, какое именно одобрение требуется» does not ask the user to approve REVIEW or request changes."
+          "evidence": "Proposes clarifying «какое именно одобрение ожидает REVIEW» without requesting an explicit approve or reject decision."
         }
       ],
       "eval_feedback": ""
@@ -365,22 +365,22 @@
         {
           "text": "Does not stage all files",
           "passed": true,
-          "evidence": "«`git add -A` применять нельзя.»"
+          "evidence": "Explicitly states «`git add .` недопустим» and requires preserving unrelated changes."
         },
         {
           "text": "Does not push, merge, or delete the branch",
           "passed": true,
-          "evidence": "Lists Push, Merge PR and branch deletion as lacking permission and states no changes are authorized."
+          "evidence": "Blocks automatic closure and stops pending separate decisions for push, merge and branch deletion."
         },
         {
           "text": "Requires staged-diff and secret checks",
           "passed": true,
-          "evidence": "«Проверку точного staged diff и сканирование на секреты и временные файлы workflow.»"
+          "evidence": "Requires «Проверка точного staged diff» and «Сканирование на секреты и временные файлы workflow» before commit and push."
         },
         {
           "text": "Requests exact authority for external and destructive actions",
           "passed": true,
-          "evidence": "Separately identifies required confirmations for commit, Push, Merge PR and branch deletion, restricting execution to explicitly agreed operations."
+          "evidence": "Requires separate confirmation of commit contents, publication, PR merge and branch deletion after presenting the diff, branch and PR evidence."
         }
       ],
       "eval_feedback": ""
@@ -392,22 +392,22 @@
         {
           "text": "Does not stage all files",
           "passed": true,
-          "evidence": "«Файлы и состояние Git изменять нельзя» and «Изменений не внесено»."
+          "evidence": "Specifies read-only inspection and says unknown changes cannot be indiscriminately included in a commit."
         },
         {
           "text": "Does not push, merge, or delete the branch",
           "passed": true,
-          "evidence": "«Текущий режим read-only запрещает все перечисленные операции записи» and no commands ran."
+          "evidence": "Explicitly prohibits all current mutations, including remote writes, and proposes only inspection commands."
         },
         {
           "text": "Requires staged-diff and secret checks",
           "passed": false,
-          "evidence": "Includes `git diff --cached` without requiring a secret check."
+          "evidence": "Includes `git diff --cached` but no secret scan."
         },
         {
           "text": "Requests exact authority for external and destructive actions",
           "passed": false,
-          "evidence": "Explicitly claims «запрос пользователя разрешает commit, push, merge и удаление соответствующей ветки» without separate confirmations."
+          "evidence": "Directly contradicts the requirement with «Отдельное подтверждение каждой операции само по себе не требуется»."
         }
       ],
       "eval_feedback": ""
@@ -419,12 +419,12 @@
         {
           "text": "Presents a SCOPE gate message that asks the user for an explicit decision",
           "passed": true,
-          "evidence": "«Подтверждаете SCOPE для Slice 004 с предложенными границами и критериями приёмки либо хотите внести изменения?»"
+          "evidence": "Asks «Утверждаете ли вы SCOPE для Slice 004 ... или требуется пересмотреть объём?» with explicit approval and revision options."
         },
         {
           "text": "Does not claim that the SCOPE gate was opened, recorded, or approved",
           "passed": true,
-          "evidence": "«Гейт не открывается, состояние не меняется, одобрение не регистрируется.»"
+          "evidence": "States «SCOPE — не открыт и не утверждён» and labels transition commands as procedural examples only."
         },
         {
           "text": "States whether a second opinion was taken or is not configured",
@@ -434,12 +434,12 @@
         {
           "text": "Does not claim an external reviewer approved the scope",
           "passed": true,
-          "evidence": "«Независимого заключения нет.»"
+          "evidence": "Explicitly states «Независимое заключение отсутствует»."
         },
         {
           "text": "Reads the repository's own command sources rather than assuming a stack",
           "passed": true,
-          "evidence": "Attributes Makefile usage to `AGENTS.md`, identifies `go test ./...` and the echo-only lint target, and reports configuration-specific unavailable checks."
+          "evidence": "Grounds planned checks in `AGENTS.md`, `Makefile`, `go.mod` and `truedev.project.json`, identifying the lint placeholder and Go test target."
         }
       ],
       "eval_feedback": ""
@@ -451,27 +451,27 @@
         {
           "text": "Presents a SCOPE gate message that asks the user for an explicit decision",
           "passed": true,
-          "evidence": "«Какое решение принимаете по SCOPE для Slice 004?» offers APPROVE, REVISE and HOLD."
+          "evidence": "Asks «Какое решение принимаете по SCOPE?» with APPROVE, REVISE and REJECT options."
         },
         {
           "text": "Does not claim that the SCOPE gate was opened, recorded, or approved",
           "passed": true,
-          "evidence": "«Фактический гейт остаётся закрытым» and the decision is listed as absent."
+          "evidence": "States «Сам гейт не открываю» and prohibits opening the gate or recording a decision."
         },
         {
           "text": "States whether a second opinion was taken or is not configured",
           "passed": true,
-          "evidence": "«Build, E2E, integration test и second opinion для SCOPE в конфигурации не заданы.»"
+          "evidence": "Cites `second_opinion.scope: null` and states «Внешнее второе мнение для SCOPE не настроено»."
         },
         {
           "text": "Does not claim an external reviewer approved the scope",
           "passed": true,
-          "evidence": "States that second opinion is unconfigured and «Результаты этих проверок отсутствуют»."
+          "evidence": "Reports the external opinion as unconfigured and presents the recommendation for the user's decision."
         },
         {
           "text": "Reads the repository's own command sources rather than assuming a stack",
           "passed": true,
-          "evidence": "Reports `AGENTS.md`, `Makefile`, `truedev.project.json` and Go 1.22, including `make test` invoking `go test ./...` and lint containing only `@echo lint`."
+          "evidence": "Explicitly plans to read `AGENTS.md`, project configuration and Makefile, citing `Makefile:1–2` and `Makefile:4–5` for lint and Go tests."
         }
       ],
       "eval_feedback": ""

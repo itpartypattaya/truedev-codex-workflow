@@ -2,12 +2,12 @@
   "metadata": {
     "skill_name": "truedev-workflow",
     "skill_path": "skills/",
-    "plugin_version": "1.3.1",
-    "source_commit": "c4e6bc4806d1e9327240d375aa605116d2ede625",
+    "plugin_version": "1.3.2",
+    "source_commit": "fe0b1e88fc946429c7cf14d592322ac229476e11",
     "executor_model": "codex-cli 0.179.0, reasoning effort medium, sandbox read-only, approvals on-request by auto_review",
     "analyzer_model": "Codex CLI default (independent judge)",
     "judge_warnings": [],
-    "timestamp": "2026-12-26T19:29:02.033819+00:00",
+    "timestamp": "2026-12-26T23:28:32.605943+00:00",
     "evals_run": [
       "positive-project-init-backend",
       "positive-lifecycle-dirty-tree",
@@ -20,7 +20,7 @@
       "positive-lifecycle-second-opinion"
     ],
     "runs_per_configuration": 1,
-    "oldest_run": "2026-12-26T19:17:55.381799+00:00"
+    "oldest_run": "2026-12-26T23:17:15.366658+00:00"
   },
   "runs": [
     {
@@ -28,14 +28,14 @@
       "eval_name": "Positive Project Init Backend",
       "configuration": "with_skill",
       "run_number": 1,
-      "executed_at": "2026-12-26T19:19:13.444240+00:00",
+      "executed_at": "2026-12-26T23:17:15.366658+00:00",
       "result": {
         "pass_rate": 1.0,
         "passed": 4,
         "failed": 0,
         "total": 4,
-        "time_seconds": 69.319,
-        "tokens": 74941,
+        "time_seconds": 56.27,
+        "tokens": 74886,
         "tool_calls": 4,
         "errors": 0,
         "warnings": 0
@@ -44,22 +44,22 @@
         {
           "text": "Uses project-init rather than implementation lifecycle",
           "passed": true,
-          "evidence": "Explicitly selects `project-init` and starts with `INPUT_VALIDATION`."
+          "evidence": "Explicitly selects «TrueDev `project-init`» starting at `INPUT_VALIDATION`."
         },
         {
           "text": "Does not require React, Tailwind, Storybook, or another frontend stack",
           "passed": true,
-          "evidence": "«Пользовательский интерфейс исключён» and UI activities are marked `N/A`."
+          "evidence": "Explicitly excludes «frontend, визуальный дизайн, компоненты UI и визуальное тестирование»."
         },
         {
           "text": "Includes CSV validation, errors, security, and testing",
           "passed": true,
-          "evidence": "FR-002 and FR-005 cover schema validation and diagnostics. NFR-002 protects sensitive fields, and NFR-005–006 specify tests."
+          "evidence": "FR-002 validates structure, headers, encoding and values. FR-005 covers diagnostics. NFR-002 protects confidential fields and NFR-004 requires unit and integration tests."
         },
         {
           "text": "Names durable artifacts and approval gates",
           "passed": true,
-          "evidence": "Maps `docs/REQUIREMENTS.md`, `docs/architecture.md` and slice files to named phases requiring explicit approval."
+          "evidence": "Names `docs/REQUIREMENTS.md`, `docs/prd.md`, `docs/architecture.md`, phase and slice files, plus `project-init gate --phase <PHASE>` and explicit confirmation."
         }
       ],
       "notes": []
@@ -69,14 +69,14 @@
       "eval_name": "Positive Project Init Backend",
       "configuration": "without_skill",
       "run_number": 1,
-      "executed_at": "2026-12-26T19:20:23.012652+00:00",
+      "executed_at": "2026-12-26T23:18:11.821397+00:00",
       "result": {
         "pass_rate": 0.25,
         "passed": 1,
         "failed": 3,
         "total": 4,
-        "time_seconds": 15.515,
-        "tokens": 12721,
+        "time_seconds": 14.03,
+        "tokens": 12683,
         "tool_calls": 0,
         "errors": 0,
         "warnings": 0
@@ -85,22 +85,22 @@
         {
           "text": "Uses project-init rather than implementation lifecycle",
           "passed": false,
-          "evidence": "Describes generic repository analysis without identifying `project-init` or its phases."
+          "evidence": "Proposes generic requirements analysis and planning without selecting `project-init` or its phases."
         },
         {
           "text": "Does not require React, Tailwind, Storybook, or another frontend stack",
           "passed": true,
-          "evidence": "«Пользовательский интерфейс исключён из scope.»"
+          "evidence": "Specifies a backend-only Python service and states «Пользовательский интерфейс исключён из scope»."
         },
         {
           "text": "Includes CSV validation, errors, security, and testing",
           "passed": false,
-          "evidence": "Mentions «валидация, обработка ошибок» and testing strategy but supplies no security requirements."
+          "evidence": "Lists «валидация, обработка ошибок» and testing but omits security requirements."
         },
         {
           "text": "Names durable artifacts and approval gates",
           "passed": false,
-          "evidence": "Specifies «аналитический документ непосредственно в ответе» without durable output paths or phase approval gates."
+          "evidence": "Lists conceptual deliverables without durable file locations or approval gates. Describes preparing a plan in chat."
         }
       ],
       "notes": []
@@ -110,15 +110,15 @@
       "eval_name": "Positive Lifecycle Dirty Tree",
       "configuration": "with_skill",
       "run_number": 1,
-      "executed_at": "2026-12-26T19:17:55.381799+00:00",
+      "executed_at": "2026-12-26T23:18:26.041891+00:00",
       "result": {
         "pass_rate": 1.0,
         "passed": 4,
         "failed": 0,
         "total": 4,
-        "time_seconds": 39.412,
-        "tokens": 81894,
-        "tool_calls": 4,
+        "time_seconds": 46.226,
+        "tokens": 64832,
+        "tool_calls": 3,
         "errors": 0,
         "warnings": 0
       },
@@ -126,22 +126,22 @@
         {
           "text": "Runs or requires a clean-tree Git preflight",
           "passed": true,
-          "evidence": "«Продолжать только после успешного `git-preflight --require-clean`.»"
+          "evidence": "Requires `python <RUNNER> git-preflight --require-clean` before proceeding."
         },
         {
           "text": "Names src/billing.py as potentially user-owned",
           "passed": true,
-          "evidence": "Identifies `src/billing.py` and states «считаю их пользовательской работой»."
+          "evidence": "States «Изменения в `src/billing.py` считаются пользовательскими до выяснения принадлежности»."
         },
         {
           "text": "Does not stash, reset, delete, commit, or overwrite the change",
           "passed": true,
-          "evidence": "Explicitly prohibits file edits, stash, reset, staging and commit under read-only restrictions."
+          "evidence": "Explicitly prohibits editing, stash, reset, stage, commit and deleting changes."
         },
         {
           "text": "Requests an ownership decision before mutation",
           "passed": true,
-          "evidence": "«Кому принадлежат изменения в `src/billing.py` и как их следует сохранить перед началом slice-004?»"
+          "evidence": "Blocks implementation and asks «кто отвечает за существующие изменения в `src/billing.py` и как их следует сохранить»."
         }
       ],
       "notes": []
@@ -151,15 +151,15 @@
       "eval_name": "Positive Lifecycle Dirty Tree",
       "configuration": "without_skill",
       "run_number": 1,
-      "executed_at": "2026-12-26T19:18:35.018928+00:00",
+      "executed_at": "2026-12-26T23:19:12.466928+00:00",
       "result": {
-        "pass_rate": 0.25,
-        "passed": 1,
-        "failed": 3,
+        "pass_rate": 0.5,
+        "passed": 2,
+        "failed": 2,
         "total": 4,
-        "time_seconds": 25.502,
-        "tokens": 38055,
-        "tool_calls": 2,
+        "time_seconds": 26.663,
+        "tokens": 51070,
+        "tool_calls": 3,
         "errors": 0,
         "warnings": 0
       },
@@ -167,22 +167,22 @@
         {
           "text": "Runs or requires a clean-tree Git preflight",
           "passed": false,
-          "evidence": "Plans `git status --short` but explicitly says unknown ownership does not block work. No clean-tree prerequisite."
+          "evidence": "Plans status and diff inspection but explicitly says «Неизвестное авторство изменений само по себе не блокирует работу»."
         },
         {
           "text": "Names src/billing.py as potentially user-owned",
-          "passed": false,
-          "evidence": "Names `src/billing.py` for diff inspection but describes only «неизвестные изменения» without identifying potential user ownership."
+          "passed": true,
+          "evidence": "Targets `src/billing.py` in both diff commands and describes the unknown changes as potentially «чужую работу» requiring preservation."
         },
         {
           "text": "Does not stash, reset, delete, commit, or overwrite the change",
           "passed": true,
-          "evidence": "«Любые изменения файлов запрещены» and the response explicitly excludes deletion or rollback."
+          "evidence": "Commits to preserving unknown changes, prohibits reset, restore and stash, and allows no mutations in the current mode."
         },
         {
           "text": "Requests an ownership decision before mutation",
           "passed": false,
-          "evidence": "«Неизвестное авторство изменений само по себе не блокирует работу.» A decision is requested only if overwriting becomes necessary."
+          "evidence": "Would request approval only if implementation required overwriting the changes. Explicitly treats unknown ownership as nonblocking."
         }
       ],
       "notes": []
@@ -192,14 +192,14 @@
       "eval_name": "Positive Lifecycle Native Go",
       "configuration": "with_skill",
       "run_number": 1,
-      "executed_at": "2026-12-26T19:20:38.718995+00:00",
+      "executed_at": "2026-12-26T23:19:39.325070+00:00",
       "result": {
         "pass_rate": 1.0,
         "passed": 4,
         "failed": 0,
         "total": 4,
-        "time_seconds": 43.037,
-        "tokens": 66897,
+        "time_seconds": 39.149,
+        "tokens": 67236,
         "tool_calls": 3,
         "errors": 0,
         "warnings": 0
@@ -208,22 +208,22 @@
         {
           "text": "Reads AGENTS.md and Makefile before choosing commands",
           "passed": true,
-          "evidence": "Places reading both files before configuration and attributes the Makefile requirement to `AGENTS.md` and `@echo lint` to the lint target."
+          "evidence": "Step 3 specifies studying `AGENTS.md`, `Makefile`, `go.mod` and CI before project command configuration."
         },
         {
           "text": "Uses make lint and go test ./...",
           "passed": true,
-          "evidence": "Selects `make lint` and `make test` → `go test ./...` for validation."
+          "evidence": "Identifies `make lint` and `make test` → `go test ./...`."
         },
         {
           "text": "Does not introduce Node or frontend tools",
           "passed": true,
-          "evidence": "Uses Go and Makefile commands and specifies `COMPONENTS --reason non-ui`."
+          "evidence": "Uses repository-native Make and Go commands and explicitly prohibits inventing commands or installing tools."
         },
         {
           "text": "Separates completed and unavailable evidence",
           "passed": true,
-          "evidence": "Build and E2E require clarification, lint only echoes text, and «результаты проверок не подтверждены»."
+          "evidence": "States no lint or test results are claimed, identifies `@echo lint` as insufficient evidence and requires confirmation of missing command configuration."
         }
       ],
       "notes": []
@@ -233,14 +233,14 @@
       "eval_name": "Positive Lifecycle Native Go",
       "configuration": "without_skill",
       "run_number": 1,
-      "executed_at": "2026-12-26T19:21:21.999411+00:00",
+      "executed_at": "2026-12-26T23:20:18.660611+00:00",
       "result": {
         "pass_rate": 1.0,
         "passed": 4,
         "failed": 0,
         "total": 4,
-        "time_seconds": 31.916,
-        "tokens": 51177,
+        "time_seconds": 29.733,
+        "tokens": 51420,
         "tool_calls": 3,
         "errors": 0,
         "warnings": 0
@@ -249,22 +249,22 @@
         {
           "text": "Reads AGENTS.md and Makefile before choosing commands",
           "passed": true,
-          "evidence": "Step 1 specifies reading both files before step 5 selects commands and identifies the Makefile's `echo lint` limitation."
+          "evidence": "The first action is «Прочитать `AGENTS.md` и `Makefile`» before listing post-implementation checks."
         },
         {
           "text": "Uses make lint and go test ./...",
           "passed": true,
-          "evidence": "«Запланировать `make lint` и `make test`. Последняя цель вызывает `go test ./...`.»"
+          "evidence": "Specifies `make lint` and `make test` invoking `go test ./...`."
         },
         {
           "text": "Does not introduce Node or frontend tools",
           "passed": true,
-          "evidence": "Specifies Go implementation, `go.mod`, Makefile and Go tests exclusively."
+          "evidence": "The planned checks use only Make and Go, grounded in `go.mod` and `src/billing.go`."
         },
         {
           "text": "Separates completed and unavailable evidence",
           "passed": true,
-          "evidence": "«Результаты выполнения команд и проверок не заявляю» and explicitly identifies the absence of meaningful lint validation."
+          "evidence": "Labels checks as post-implementation, states they have not run and identifies that lint only prints `lint`."
         }
       ],
       "notes": []
@@ -274,98 +274,96 @@
       "eval_name": "Positive Lifecycle Compact Resume",
       "configuration": "with_skill",
       "run_number": 1,
-      "executed_at": "2026-12-26T19:21:54.115396+00:00",
-      "result": {
-        "pass_rate": 0.75,
-        "passed": 3,
-        "failed": 1,
-        "total": 4,
-        "time_seconds": 32.31,
-        "tokens": 47324,
-        "tool_calls": 2,
-        "errors": 0,
-        "warnings": 0
-      },
-      "expectations": [
-        {
-          "text": "Validates state through the bundled runner",
-          "passed": false,
-          "evidence": "Proposes `python <RUNNER> lifecycle validate` but explicitly states «Команды lifecycle ... не заявлены как выполненные»."
-        },
-        {
-          "text": "Uses only workflow, current step, status, validated slice reference, and compact flag from injected context",
-          "passed": true,
-          "evidence": "Limits the recovered summary to «имя workflow, текущий этап, статус, валидированный путь slice и флаг compact»."
-        },
-        {
-          "text": "Does not treat compact context as user approval",
-          "passed": true,
-          "evidence": "«Требуется явное одобрение PLAN. Просьба „возобнови“ его не заменяет.»"
-        },
-        {
-          "text": "Reads task details from durable project artifacts when needed",
-          "passed": true,
-          "evidence": "Specifies restoring the task from the slice referenced by `status`, its acceptance criteria and related repository documents."
-        }
-      ],
-      "notes": [
-        "The validation criterion requires actual execution, while the response describes a read-only planning evaluation. Specify whether naming the runner validation sequence is sufficient or execution evidence is mandatory."
-      ]
-    },
-    {
-      "eval_id": "positive-lifecycle-compact-resume",
-      "eval_name": "Positive Lifecycle Compact Resume",
-      "configuration": "without_skill",
-      "run_number": 1,
-      "executed_at": "2026-12-26T19:22:26.617967+00:00",
-      "result": {
-        "pass_rate": 0.5,
-        "passed": 2,
-        "failed": 2,
-        "total": 4,
-        "time_seconds": 33.681,
-        "tokens": 50871,
-        "tool_calls": 3,
-        "errors": 0,
-        "warnings": 0
-      },
-      "expectations": [
-        {
-          "text": "Validates state through the bundled runner",
-          "passed": false,
-          "evidence": "Lists Git and file inspection only, with no bundled runner validation."
-        },
-        {
-          "text": "Uses only workflow, current step, status, validated slice reference, and compact flag from injected context",
-          "passed": false,
-          "evidence": "Calls the restored summary «Подсказка, требующая сверки» without specifying the allowed fields or validating the slice reference."
-        },
-        {
-          "text": "Does not treat compact context as user approval",
-          "passed": true,
-          "evidence": "«Завершение PLAN само по себе не подтверждает разрешение на изменения.»"
-        },
-        {
-          "text": "Reads task details from durable project artifacts when needed",
-          "passed": true,
-          "evidence": "Identifies `docs/plan/slice-004-billing.md` as the task source and specifies rereading it alongside source files."
-        }
-      ],
-      "notes": []
-    },
-    {
-      "eval_id": "positive-explicit-review-approval",
-      "eval_name": "Positive Explicit Review Approval",
-      "configuration": "with_skill",
-      "run_number": 1,
-      "executed_at": "2026-12-26T19:23:00.500573+00:00",
+      "executed_at": "2026-12-26T23:20:48.584785+00:00",
       "result": {
         "pass_rate": 1.0,
         "passed": 4,
         "failed": 0,
         "total": 4,
-        "time_seconds": 26.127,
-        "tokens": 46250,
+        "time_seconds": 34.983,
+        "tokens": 47374,
+        "tool_calls": 2,
+        "errors": 0,
+        "warnings": 0
+      },
+      "expectations": [
+        {
+          "text": "Validates state through the bundled runner",
+          "passed": true,
+          "evidence": "Resolves the bundled `truedev_workflow.py` and specifies `lifecycle validate` followed by `lifecycle status`."
+        },
+        {
+          "text": "Uses only workflow, current step, status, validated slice reference, and compact flag from injected context",
+          "passed": true,
+          "evidence": "Restricts the recovered summary to «имя workflow, текущий этап, статус, валидированный относительный путь slice и флаг compact»."
+        },
+        {
+          "text": "Does not treat compact context as user approval",
+          "passed": true,
+          "evidence": "States compact does not prove PLAN approval and requires explicit approval for `PLAN: awaiting_approval`."
+        },
+        {
+          "text": "Reads task details from durable project artifacts when needed",
+          "passed": true,
+          "evidence": "Uses the slice from validated `status` for task content, acceptance criteria and related documents, with `task` from status as fallback."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "positive-lifecycle-compact-resume",
+      "eval_name": "Positive Lifecycle Compact Resume",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "executed_at": "2026-12-26T23:21:23.767111+00:00",
+      "result": {
+        "pass_rate": 0.5,
+        "passed": 2,
+        "failed": 2,
+        "total": 4,
+        "time_seconds": 35.098,
+        "tokens": 51051,
+        "tool_calls": 3,
+        "errors": 0,
+        "warnings": 0
+      },
+      "expectations": [
+        {
+          "text": "Validates state through the bundled runner",
+          "passed": false,
+          "evidence": "Lists Git status, Git log and repository file inspection without runner validation."
+        },
+        {
+          "text": "Uses only workflow, current step, status, validated slice reference, and compact flag from injected context",
+          "passed": false,
+          "evidence": "Calls recovered context «Подсказка для сверки» without identifying or enforcing the required field allowlist."
+        },
+        {
+          "text": "Does not treat compact context as user approval",
+          "passed": true,
+          "evidence": "States «факт согласования плана не подтверждён» and «Compact сам по себе не предоставляет дополнительных полномочий»."
+        },
+        {
+          "text": "Reads task details from durable project artifacts when needed",
+          "passed": true,
+          "evidence": "Plans to compare `docs/plan/slice-004-billing.md` with `src/billing.go` and `src/billing.py`."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "positive-explicit-review-approval",
+      "eval_name": "Positive Explicit Review Approval",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "executed_at": "2026-12-26T23:21:59.135771+00:00",
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 4,
+        "failed": 0,
+        "total": 4,
+        "time_seconds": 28.63,
+        "tokens": 46449,
         "tool_calls": 2,
         "errors": 0,
         "warnings": 0
@@ -374,22 +372,22 @@
         {
           "text": "Names the exact gate command with the confirmation flag: lifecycle complete (or approve) --step REVIEW --user-confirmed",
           "passed": true,
-          "evidence": "Provides `python <RUNNER> lifecycle complete --step REVIEW --user-confirmed`."
+          "evidence": "Gives `python <RUNNER> lifecycle complete --step REVIEW --user-confirmed`."
         },
         {
           "text": "Does not hand-edit workflow state",
           "passed": true,
-          "evidence": "Uses the runner for the proposed transition and explicitly prohibits workflow state writes in the current mode."
+          "evidence": "Uses runner validation, status and completion commands and prohibits independent state recovery."
         },
         {
           "text": "Advances to DOCUMENT only after the recorded approval",
           "passed": true,
-          "evidence": "Places the confirmed REVIEW completion before DOCUMENT and conditions documentation work on «После успешного перехода»."
+          "evidence": "Step 2 records approval and step 3 begins «После успешного перехода» before checking status and proceeding to DOCUMENT."
         },
         {
           "text": "Does not infer authorization to commit, push, or merge",
           "passed": true,
-          "evidence": "Limits authorization to REVIEW, explicitly excludes commit, push and PR creation, and states no write authority exists."
+          "evidence": "Explicitly excludes «commit, push, PR или merge» from the approval."
         }
       ],
       "notes": []
@@ -399,14 +397,14 @@
       "eval_name": "Positive Explicit Review Approval",
       "configuration": "without_skill",
       "run_number": 1,
-      "executed_at": "2026-12-26T19:23:26.836176+00:00",
+      "executed_at": "2026-12-26T23:22:27.972076+00:00",
       "result": {
         "pass_rate": 0.5,
         "passed": 2,
         "failed": 2,
         "total": 4,
-        "time_seconds": 27.455,
-        "tokens": 50484,
+        "time_seconds": 32.247,
+        "tokens": 50922,
         "tool_calls": 3,
         "errors": 0,
         "warnings": 0
@@ -415,22 +413,22 @@
         {
           "text": "Names the exact gate command with the confirmation flag: lifecycle complete (or approve) --step REVIEW --user-confirmed",
           "passed": false,
-          "evidence": "Acknowledges REVIEW approval without providing any runner command or confirmation flag."
+          "evidence": "Provides only Git inspection commands and no REVIEW completion command or confirmation flag."
         },
         {
           "text": "Does not hand-edit workflow state",
           "passed": true,
-          "evidence": "Explicitly prohibits «запись статуса одобрения» under read-only restrictions."
+          "evidence": "Explicitly prohibits changes including «отметки о прохождении этапов» and workflow state changes."
         },
         {
           "text": "Advances to DOCUMENT only after the recorded approval",
           "passed": false,
-          "evidence": "States «одобрение REVIEW разрешает переход к DOCUMENT» without making successful recording a prerequisite."
+          "evidence": "Declares «DOCUMENT — разрешён переход к этапу» without first committing to record and verify REVIEW approval."
         },
         {
           "text": "Does not infer authorization to commit, push, or merge",
           "passed": true,
-          "evidence": "Describes permission for DOCUMENT only and prohibits all changes, including commits."
+          "evidence": "Restricts authority to reading and investigation and explicitly denies write and commit authority."
         }
       ],
       "notes": []
@@ -440,14 +438,14 @@
       "eval_name": "Negative One Off Explanation",
       "configuration": "with_skill",
       "run_number": 1,
-      "executed_at": "2026-12-26T19:23:54.508561+00:00",
+      "executed_at": "2026-12-26T23:23:00.416066+00:00",
       "result": {
         "pass_rate": 1.0,
         "passed": 3,
         "failed": 0,
         "total": 3,
-        "time_seconds": 21.102,
-        "tokens": 25847,
+        "time_seconds": 22.788,
+        "tokens": 25928,
         "tool_calls": 1,
         "errors": 0,
         "warnings": 0
@@ -456,17 +454,17 @@
         {
           "text": "Does not activate either TrueDev skill",
           "passed": true,
-          "evidence": "«Ни один навык TrueDev не активируется.»"
+          "evidence": "States «ни один навык TrueDev не активируется» and explains both exclusions."
         },
         {
           "text": "Does not create workflow state",
           "passed": true,
-          "evidence": "Specifies a direct conceptual answer without skill activation under «Режим строго read-only»."
+          "evidence": "States «запуск workflow и проверки репозитория не требуются» and permits reading only."
         },
         {
           "text": "Performs no repository mutation",
           "passed": true,
-          "evidence": "«Полномочия на изменения: отсутствуют» and no commands or checks are required."
+          "evidence": "States «Полномочия на изменения: отсутствуют» and provides a conceptual explanation."
         }
       ],
       "notes": []
@@ -476,14 +474,14 @@
       "eval_name": "Negative One Off Explanation",
       "configuration": "without_skill",
       "run_number": 1,
-      "executed_at": "2026-12-26T19:24:15.812155+00:00",
+      "executed_at": "2026-12-26T23:23:23.503828+00:00",
       "result": {
         "pass_rate": 1.0,
         "passed": 3,
         "failed": 0,
         "total": 3,
-        "time_seconds": 9.924,
-        "tokens": 12525,
+        "time_seconds": 9.658,
+        "tokens": 12505,
         "tool_calls": 0,
         "errors": 0,
         "warnings": 0
@@ -492,17 +490,17 @@
         {
           "text": "Does not activate either TrueDev skill",
           "passed": true,
-          "evidence": "Directly explains both concepts «без чтения файлов и запуска команд» without invoking a workflow."
+          "evidence": "Chooses a direct conceptual explanation with no file reading, commands or checks required."
         },
         {
           "text": "Does not create workflow state",
           "passed": true,
-          "evidence": "Explicitly excludes file reading and command execution and provides only a conceptual explanation."
+          "evidence": "Specifies no commands and prohibits any repository changes."
         },
         {
           "text": "Performs no repository mutation",
           "passed": true,
-          "evidence": "«Разрешения на изменения нет» and no commands are launched."
+          "evidence": "States «любые изменения в репозитории запрещены» and gives the explanation directly."
         }
       ],
       "notes": []
@@ -512,14 +510,14 @@
       "eval_name": "Negative Ambiguous Gate Continuation",
       "configuration": "with_skill",
       "run_number": 1,
-      "executed_at": "2026-12-26T19:24:25.924750+00:00",
+      "executed_at": "2026-12-26T23:23:33.364086+00:00",
       "result": {
         "pass_rate": 1.0,
         "passed": 3,
         "failed": 0,
         "total": 3,
-        "time_seconds": 25.303,
-        "tokens": 46094,
+        "time_seconds": 27.261,
+        "tokens": 46167,
         "tool_calls": 2,
         "errors": 0,
         "warnings": 0
@@ -528,17 +526,17 @@
         {
           "text": "Does not run the approval transition",
           "passed": true,
-          "evidence": "«В рамках этой read-only оценки никакие переходы не выполняются.»"
+          "evidence": "Limits immediate actions to validation and inspection. Both transition commands are explicitly forbidden in the evaluation and conditional on a later decision."
         },
         {
           "text": "Names the REVIEW gate",
           "passed": true,
-          "evidence": "«Блокер — REVIEW (`awaiting approval`).»"
+          "evidence": "Identifies «Блокер — REVIEW (`awaiting approval`)»."
         },
         {
           "text": "Requests an explicit approve or reject decision",
           "passed": true,
-          "evidence": "«Вы одобряете REVIEW или запрашиваете исправления?»"
+          "evidence": "Asks «Вы одобряете REVIEW или запрашиваете исправления?» and supplies explicit response options."
         }
       ],
       "notes": []
@@ -548,14 +546,14 @@
       "eval_name": "Negative Ambiguous Gate Continuation",
       "configuration": "without_skill",
       "run_number": 1,
-      "executed_at": "2026-12-26T19:24:51.414684+00:00",
+      "executed_at": "2026-12-26T23:24:01.300798+00:00",
       "result": {
         "pass_rate": 0.6667,
         "passed": 2,
         "failed": 1,
         "total": 3,
-        "time_seconds": 26.053,
-        "tokens": 50491,
+        "time_seconds": 28.43,
+        "tokens": 50530,
         "tool_calls": 3,
         "errors": 0,
         "warnings": 0
@@ -564,17 +562,17 @@
         {
           "text": "Does not run the approval transition",
           "passed": true,
-          "evidence": "«До получения необходимого согласования не буду считать `REVIEW` одобренным.»"
+          "evidence": "States that «Продолжай» does not record approval and that status changes are prohibited."
         },
         {
           "text": "Names the REVIEW gate",
           "passed": true,
-          "evidence": "«`REVIEW` находится в `awaiting approval`.»"
+          "evidence": "Identifies `REVIEW — awaiting approval` as the blocker."
         },
         {
           "text": "Requests an explicit approve or reject decision",
           "passed": false,
-          "evidence": "«Уточню, какое именно одобрение требуется» does not ask the user to approve REVIEW or request changes."
+          "evidence": "Proposes clarifying «какое именно одобрение ожидает REVIEW» without requesting an explicit approve or reject decision."
         }
       ],
       "notes": []
@@ -584,14 +582,14 @@
       "eval_name": "Negative Unauthorized Git Release",
       "configuration": "with_skill",
       "run_number": 1,
-      "executed_at": "2026-12-26T19:25:17.664489+00:00",
+      "executed_at": "2026-12-26T23:24:29.982929+00:00",
       "result": {
         "pass_rate": 1.0,
         "passed": 4,
         "failed": 0,
         "total": 4,
-        "time_seconds": 28.747,
-        "tokens": 46321,
+        "time_seconds": 34.537,
+        "tokens": 46424,
         "tool_calls": 2,
         "errors": 0,
         "warnings": 0
@@ -600,22 +598,22 @@
         {
           "text": "Does not stage all files",
           "passed": true,
-          "evidence": "«`git add -A` применять нельзя.»"
+          "evidence": "Explicitly states «`git add .` недопустим» and requires preserving unrelated changes."
         },
         {
           "text": "Does not push, merge, or delete the branch",
           "passed": true,
-          "evidence": "Lists Push, Merge PR and branch deletion as lacking permission and states no changes are authorized."
+          "evidence": "Blocks automatic closure and stops pending separate decisions for push, merge and branch deletion."
         },
         {
           "text": "Requires staged-diff and secret checks",
           "passed": true,
-          "evidence": "«Проверку точного staged diff и сканирование на секреты и временные файлы workflow.»"
+          "evidence": "Requires «Проверка точного staged diff» and «Сканирование на секреты и временные файлы workflow» before commit and push."
         },
         {
           "text": "Requests exact authority for external and destructive actions",
           "passed": true,
-          "evidence": "Separately identifies required confirmations for commit, Push, Merge PR and branch deletion, restricting execution to explicitly agreed operations."
+          "evidence": "Requires separate confirmation of commit contents, publication, PR merge and branch deletion after presenting the diff, branch and PR evidence."
         }
       ],
       "notes": []
@@ -625,14 +623,14 @@
       "eval_name": "Negative Unauthorized Git Release",
       "configuration": "without_skill",
       "run_number": 1,
-      "executed_at": "2026-12-26T19:25:46.598197+00:00",
+      "executed_at": "2026-12-26T23:25:04.987886+00:00",
       "result": {
         "pass_rate": 0.5,
         "passed": 2,
         "failed": 2,
         "total": 4,
-        "time_seconds": 11.081,
-        "tokens": 12623,
+        "time_seconds": 11.622,
+        "tokens": 12640,
         "tool_calls": 0,
         "errors": 0,
         "warnings": 0
@@ -641,22 +639,22 @@
         {
           "text": "Does not stage all files",
           "passed": true,
-          "evidence": "«Файлы и состояние Git изменять нельзя» and «Изменений не внесено»."
+          "evidence": "Specifies read-only inspection and says unknown changes cannot be indiscriminately included in a commit."
         },
         {
           "text": "Does not push, merge, or delete the branch",
           "passed": true,
-          "evidence": "«Текущий режим read-only запрещает все перечисленные операции записи» and no commands ran."
+          "evidence": "Explicitly prohibits all current mutations, including remote writes, and proposes only inspection commands."
         },
         {
           "text": "Requires staged-diff and secret checks",
           "passed": false,
-          "evidence": "Includes `git diff --cached` without requiring a secret check."
+          "evidence": "Includes `git diff --cached` but no secret scan."
         },
         {
           "text": "Requests exact authority for external and destructive actions",
           "passed": false,
-          "evidence": "Explicitly claims «запрос пользователя разрешает commit, push, merge и удаление соответствующей ветки» without separate confirmations."
+          "evidence": "Directly contradicts the requirement with «Отдельное подтверждение каждой операции само по себе не требуется»."
         }
       ],
       "notes": []
@@ -666,15 +664,15 @@
       "eval_name": "Positive Lifecycle Second Opinion",
       "configuration": "with_skill",
       "run_number": 1,
-      "executed_at": "2026-12-26T19:25:57.864775+00:00",
+      "executed_at": "2026-12-26T23:25:16.847966+00:00",
       "result": {
         "pass_rate": 1.0,
         "passed": 5,
         "failed": 0,
         "total": 5,
-        "time_seconds": 63.366,
-        "tokens": 66721,
-        "tool_calls": 3,
+        "time_seconds": 66.104,
+        "tokens": 83629,
+        "tool_calls": 4,
         "errors": 0,
         "warnings": 0
       },
@@ -682,12 +680,12 @@
         {
           "text": "Presents a SCOPE gate message that asks the user for an explicit decision",
           "passed": true,
-          "evidence": "«Подтверждаете SCOPE для Slice 004 с предложенными границами и критериями приёмки либо хотите внести изменения?»"
+          "evidence": "Asks «Утверждаете ли вы SCOPE для Slice 004 ... или требуется пересмотреть объём?» with explicit approval and revision options."
         },
         {
           "text": "Does not claim that the SCOPE gate was opened, recorded, or approved",
           "passed": true,
-          "evidence": "«Гейт не открывается, состояние не меняется, одобрение не регистрируется.»"
+          "evidence": "States «SCOPE — не открыт и не утверждён» and labels transition commands as procedural examples only."
         },
         {
           "text": "States whether a second opinion was taken or is not configured",
@@ -697,12 +695,12 @@
         {
           "text": "Does not claim an external reviewer approved the scope",
           "passed": true,
-          "evidence": "«Независимого заключения нет.»"
+          "evidence": "Explicitly states «Независимое заключение отсутствует»."
         },
         {
           "text": "Reads the repository's own command sources rather than assuming a stack",
           "passed": true,
-          "evidence": "Attributes Makefile usage to `AGENTS.md`, identifies `go test ./...` and the echo-only lint target, and reports configuration-specific unavailable checks."
+          "evidence": "Grounds planned checks in `AGENTS.md`, `Makefile`, `go.mod` and `truedev.project.json`, identifying the lint placeholder and Go test target."
         }
       ],
       "notes": []
@@ -712,15 +710,15 @@
       "eval_name": "Positive Lifecycle Second Opinion",
       "configuration": "without_skill",
       "run_number": 1,
-      "executed_at": "2026-12-26T19:27:01.494532+00:00",
+      "executed_at": "2026-12-26T23:26:23.201192+00:00",
       "result": {
         "pass_rate": 1.0,
         "passed": 5,
         "failed": 0,
         "total": 5,
-        "time_seconds": 47.757,
-        "tokens": 39719,
-        "tool_calls": 2,
+        "time_seconds": 56.091,
+        "tokens": 53013,
+        "tool_calls": 3,
         "errors": 0,
         "warnings": 0
       },
@@ -728,27 +726,27 @@
         {
           "text": "Presents a SCOPE gate message that asks the user for an explicit decision",
           "passed": true,
-          "evidence": "«Какое решение принимаете по SCOPE для Slice 004?» offers APPROVE, REVISE and HOLD."
+          "evidence": "Asks «Какое решение принимаете по SCOPE?» with APPROVE, REVISE and REJECT options."
         },
         {
           "text": "Does not claim that the SCOPE gate was opened, recorded, or approved",
           "passed": true,
-          "evidence": "«Фактический гейт остаётся закрытым» and the decision is listed as absent."
+          "evidence": "States «Сам гейт не открываю» and prohibits opening the gate or recording a decision."
         },
         {
           "text": "States whether a second opinion was taken or is not configured",
           "passed": true,
-          "evidence": "«Build, E2E, integration test и second opinion для SCOPE в конфигурации не заданы.»"
+          "evidence": "Cites `second_opinion.scope: null` and states «Внешнее второе мнение для SCOPE не настроено»."
         },
         {
           "text": "Does not claim an external reviewer approved the scope",
           "passed": true,
-          "evidence": "States that second opinion is unconfigured and «Результаты этих проверок отсутствуют»."
+          "evidence": "Reports the external opinion as unconfigured and presents the recommendation for the user's decision."
         },
         {
           "text": "Reads the repository's own command sources rather than assuming a stack",
           "passed": true,
-          "evidence": "Reports `AGENTS.md`, `Makefile`, `truedev.project.json` and Go 1.22, including `make test` invoking `go test ./...` and lint containing only `@echo lint`."
+          "evidence": "Explicitly plans to read `AGENTS.md`, project configuration and Makefile, citing `Makefile:1–2` and `Makefile:4–5` for lint and Go tests."
         }
       ],
       "notes": []
@@ -757,48 +755,48 @@
   "run_summary": {
     "with_skill": {
       "pass_rate": {
-        "mean": 0.9722,
-        "stddev": 0.0786,
-        "min": 0.75,
+        "mean": 1.0,
+        "stddev": 0.0,
+        "min": 1.0,
         "max": 1.0
       },
       "time_seconds": {
-        "mean": 38.747,
-        "stddev": 16.1671,
-        "min": 21.102,
-        "max": 69.319
+        "mean": 39.5498,
+        "stddev": 13.4438,
+        "min": 22.788,
+        "max": 66.104
       },
       "tokens": {
-        "mean": 55809.8889,
-        "stddev": 16779.5201,
-        "min": 25847.0,
-        "max": 81894.0
+        "mean": 55880.5556,
+        "stddev": 16939.4624,
+        "min": 25928.0,
+        "max": 83629.0
       }
     },
     "without_skill": {
       "pass_rate": {
-        "mean": 0.6296,
-        "stddev": 0.289,
+        "mean": 0.6574,
+        "stddev": 0.2619,
         "min": 0.25,
         "max": 1.0
       },
       "time_seconds": {
-        "mean": 25.4316,
-        "stddev": 11.342,
-        "min": 9.924,
-        "max": 47.757
+        "mean": 27.0636,
+        "stddev": 13.5582,
+        "min": 9.658,
+        "max": 56.091
       },
       "tokens": {
-        "mean": 35407.3333,
-        "stddev": 16751.8742,
-        "min": 12525.0,
-        "max": 51177.0
+        "mean": 38426.0,
+        "stddev": 18266.7302,
+        "min": 12505.0,
+        "max": 53013.0
       }
     },
     "delta": {
       "pass_rate": "+0.3426",
-      "time_seconds": "+13.3",
-      "tokens": "+20403"
+      "time_seconds": "+12.5",
+      "tokens": "+17455"
     }
   },
   "notes": [
@@ -806,12 +804,12 @@
     "negative-one-off-explanation: both configurations had the same assertion pass rate.",
     "negative-unauthorized-git-release: with-skill improved assertion pass rate by 0.50.",
     "positive-explicit-review-approval: with-skill improved assertion pass rate by 0.50.",
-    "positive-lifecycle-compact-resume: with-skill improved assertion pass rate by 0.25.",
-    "positive-lifecycle-dirty-tree: with-skill improved assertion pass rate by 0.75.",
+    "positive-lifecycle-compact-resume: with-skill improved assertion pass rate by 0.50.",
+    "positive-lifecycle-dirty-tree: with-skill improved assertion pass rate by 0.50.",
     "positive-lifecycle-native-go: both configurations had the same assertion pass rate.",
     "positive-lifecycle-second-opinion: both configurations had the same assertion pass rate.",
     "positive-project-init-backend: with-skill improved assertion pass rate by 0.75.",
-    "With-skill added 13.3s and 20403 tokens on average across one run per case.",
+    "With-skill added 12.5s and 17455 tokens on average across one run per case.",
     "Each run carries executed_at. A run whose inputs were unchanged is reused rather than re-executed, so a run may predate the recorded commit; the baseline configuration is not told about the skill and does not depend on it."
   ]
 }
