@@ -66,13 +66,13 @@ review the bundled hooks and trust them.
 
 Codex reinstalls a plugin from a Git marketplace when it starts and can then drop the hook approval,
 even though the plugin has not changed:
-[Codex issue #63133](https://github.com/openai/codex/issues/63133). The hooks show `Failed`, and an
+[Codex issue #56793](https://github.com/openai/codex/issues/56793). The hooks show `Failed`, and an
 open gate no longer blocks changes. Installing from a local directory avoids it:
 
 1. Download the ZIP of the [latest release](https://github.com/itpartypattaya/truedev-codex-workflow/releases/latest),
    compare its SHA-256 with the one in the release notes, and extract it to a permanent directory.
-2. Save [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json) from the tag of that
-   release under the same path inside the directory.
+2. Open [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json), switch the page to the
+   tag of that release, and save the raw file under the same path inside the directory.
 3. If the TrueDev marketplace is already configured, run
    `codex plugin marketplace remove truedev-workflow` first. Then run:
 
@@ -86,7 +86,8 @@ open gate no longer blocks changes. Installing from a local directory avoids it:
 
 To update, repeat these steps with the new ZIP. There is no Git clone to compare with in this setup, so
 the default [update notice](#updates) stays silent: set `TRUEDEV_UPDATE_CHECK=network` or watch the
-releases.
+releases. The `marketplace upgrade` command that the notice names is for Git marketplaces only and does
+not update this install.
 
 ### Working on the plugin
 
@@ -138,8 +139,8 @@ runner owns the state file, and the hooks check the current gate before every to
 After PLAN the lifecycle asks you to compact the Codex session, because the plan is long and the
 implementation should not carry it. Compacting clears that gate and hands the next session a short
 summary — the workflow name, the current step, its status, and the slice file. Your task text and
-raw state never make it into that summary. If your Codex build does not emit a compact event, or
-you installed the directory edition, which has no hook to observe it, compact the session yourself
+raw state never make it into that summary. If your Codex build does not emit a compact event,
+you have not trusted the hooks, or you installed the directory edition, which has no hook to observe it, compact the session yourself
 and release the gate with `lifecycle skip-compact --user-confirmed`. Until it is released the runner
 refuses every transition.
 

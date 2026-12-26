@@ -1258,8 +1258,9 @@ def _require_compact_checkpoint_closed(state: Mapping[str, Any]) -> None:
     current = state["current_step"]
     if hooks_bundled():
         how = (
-            "compact the Codex task first; if this build emits no compact event, the user can "
-            "release it deliberately with skip-compact --user-confirmed"
+            "ask the user to compact the Codex task; that clears the checkpoint only when the "
+            "bundled hooks are trusted in /hooks. If it is still open once the user confirms the "
+            "task was compacted, run skip-compact --user-confirmed"
         )
     else:
         how = (
@@ -2057,8 +2058,9 @@ def _next_action(workflow: str, state: dict[str, Any]) -> tuple[str, str]:
         command = "lifecycle skip-compact --user-confirmed"
         if hooks_bundled():
             return command, (
-                "only if the user decides to go on without compacting; compacting the session "
-                "clears this checkpoint by itself"
+                "only if the user decides to go on without compacting, or confirms that the session "
+                "was compacted and this checkpoint is still open; compacting clears it only when "
+                "the bundled hooks are trusted in /hooks"
             )
         return command, "after the user has compacted the session and confirmed it"
     current = state[current_key]

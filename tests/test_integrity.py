@@ -201,6 +201,26 @@ class EditionTests(WorkflowFixture):
             line = self.enforcement()
         self.assertEqual(line, "enforcement: integrity check (this edition bundles no hooks)")
 
+    def test_an_open_compact_checkpoint_has_a_way_out_when_the_hooks_are_not_trusted(self) -> None:
+        # With untrusted hooks nobody sees the compaction. The user has compacted, the
+        # checkpoint is still open, and the advice has to cover exactly that.
+        self.cli("lifecycle", "start", "--task", "t", "--base", "main")
+        self.cli("lifecycle", "finish", "--step", "CONTEXT_CHECK")
+        self.cli("lifecycle", "gate", "--step", "SCOPE")
+        self.cli("lifecycle", "approve", "--step", "SCOPE", "--user-confirmed")
+        self.cli("lifecycle", "finish", "--step", "PLAN")
+        _, status, _ = self.cli("lifecycle", "status")
+        when = next(line for line in status.splitlines() if line.startswith("next_action_when: "))
+        code, _, refusal = self.cli("lifecycle", "gate", "--step", "COMPONENTS")
+        self.assertEqual(code, 2)
+        for advice in (when, refusal):
+            self.assertIn("only when the bundled hooks are trusted", advice)
+            self.assertIn("compacted", advice)
+            self.assertIn("still open", advice)
+        self.assertIn("skip-compact --user-confirmed", refusal)
+        code, _, error = self.cli("lifecycle", "skip-compact", "--user-confirmed")
+        self.assertEqual(code, 0, error)
+
     def test_compact_checkpoint_is_the_normal_path_without_hooks(self) -> None:
         self.cli("lifecycle", "start", "--task", "t", "--base", "main")
         self.cli("lifecycle", "finish", "--step", "CONTEXT_CHECK")

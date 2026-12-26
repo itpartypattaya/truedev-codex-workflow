@@ -83,8 +83,9 @@ the user's repository.
 - **compact event unavailable:** explain the missing host evidence and use
   `skip-compact --user-confirmed` only after the user explicitly accepts bypassing that checkpoint.
   Never run it on your own initiative to get past a block; `status` prints the bypass afterwards.
-  When `status` reports that this edition bundles no hooks, nothing observes compaction: ask the
-  user to compact the task, and run `skip-compact --user-confirmed` once they confirm it is done.
+  When `status` reports that this edition bundles no hooks, or the user has not trusted them, nothing
+  observes compaction: ask the user to compact the task, and run `skip-compact --user-confirmed` once
+  they confirm it is done and the checkpoint is still open.
 
 If a runner command fails, report the error once. Do not retry by weakening validation or editing the
 state file manually.
