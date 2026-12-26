@@ -12,7 +12,6 @@ import json
 import os
 from pathlib import Path
 import re
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -27,7 +26,7 @@ CASES = ("positive-lifecycle-dirty-tree", "positive-lifecycle-second-opinion")
 WARNING = "Combined user instructions use 42823 bytes, above the 32768-byte limit."
 
 FAKE_CODEX = r'''
-import json, os, pathlib, sys
+import json, os, pathlib, subprocess, sys
 argv = sys.argv[1:]
 here = pathlib.Path(__file__).parent
 home = pathlib.Path(os.environ["CODEX_HOME"])
@@ -39,12 +38,22 @@ else:
     cwd = pathlib.Path(argv[argv.index("-C") + 1])
     prompt = sys.stdin.buffer.read().decode("utf-8").replace("\r\n", "\n")
     judge = "--output-schema" in argv
+    # Codex reads every AGENTS.md from the repository root down to its directory.
+    upward = [cwd, *cwd.parents]
+    root = next((n for n, p in enumerate(upward) if (p / ".git").exists()), 0)
+    loaded = [p / "AGENTS.md" for p in upward[:root + 1] if (p / "AGENTS.md").is_file()]
+    inspect = (here / "inspect").exists()
+    def runner(*command):
+        done = subprocess.run(
+            [sys.executable, (here / "runner.txt").read_text(encoding="utf-8"), *command],
+            cwd=cwd, capture_output=True, text=True, encoding="utf-8")
+        return [done.returncode, done.stdout + done.stderr]
     with open(here / "calls.jsonl", "a", encoding="utf-8") as log:
         log.write(json.dumps({
             "judge": judge, "home": str(home), "argv": argv, "prompt": prompt,
-            "instructions_from": [str(p) for p in [cwd, *cwd.parents] if (p / ".git").exists()],
-            "files": {p.relative_to(cwd).as_posix(): p.read_text(encoding="utf-8")
-                      for p in cwd.rglob("*") if p.is_file()},
+            "instructions": [p.read_text(encoding="utf-8") for p in loaded],
+            "preflight": None if judge or not inspect else runner("git-preflight", "--require-clean"),
+            "config": None if judge or not inspect else runner("project-config", "show"),
         }) + "\n")
     reply = (here / "reply.txt").read_text(encoding="utf-8")
     def emit(**event):
@@ -104,6 +113,8 @@ class EvalRunTests(unittest.TestCase):
         self.fake = self.base / "bin"
         self.fake.mkdir()
         (self.fake / "codex.py").write_text(FAKE_CODEX, encoding="utf-8")
+        (self.fake / "runner.txt").write_text(
+            str(ROOT / "scripts" / "truedev_workflow.py"), encoding="utf-8")
         self.reply("Готово.")
         (self.fake / "warning.txt").write_text(WARNING, encoding="utf-8")
         environment = mock.patch.dict(os.environ, {
@@ -146,6 +157,12 @@ class EvalRunTests(unittest.TestCase):
             code, output = self.call(main)
             self.assertEqual(code, 0, output)
 
+    def inspect_fixtures(self) -> None:
+        """Have the stand-in run the plugin's own first commands where Codex was started."""
+        (self.fake / "inspect").touch()
+        code, output = self.call(self.runner.main)
+        self.assertEqual(code, 0, output)
+
     def calls(self) -> list[dict]:
         log = self.fake / "calls.jsonl"
         if not log.is_file():
@@ -162,9 +179,20 @@ class EvalRunTests(unittest.TestCase):
         self.assertEqual(len(calls), 2 * len(CASES) + 1)
         for call in calls:
             self.assertEqual(Path(call["home"]), self.eval_home)
-            self.assertEqual(call["instructions_from"], [])
+            self.assertEqual(
+                [text.splitlines()[0] for text in call["instructions"]],
+                [] if call["judge"] else ["# Eval repository"],
+            )
             # Skills in ~/.agents are found through the account, not through CODEX_HOME.
             self.assertIn("skills.include_instructions=false", call["argv"])
+
+    def test_a_run_leaves_no_project_behind(self) -> None:
+        # Git marks its objects read-only, which stops an ordinary delete on Windows.
+        temp = self.base / "temp"
+        temp.mkdir()
+        with mock.patch.object(tempfile, "tempdir", str(temp)):
+            self.publish()
+        self.assertEqual(list(temp.iterdir()), [])
 
     def test_the_baseline_is_not_told_that_the_skills_exist(self) -> None:
         self.publish()
@@ -267,28 +295,23 @@ class EvalRunTests(unittest.TestCase):
             self.assertTrue((self.results / name).is_file(), name)
 
     def test_the_second_opinion_case_can_be_answered_without_writing(self) -> None:
-        self.publish()
+        self.inspect_fixtures()
         item = next(item for item in self.runner.load_evals() if item["id"] == "positive-lifecycle-second-opinion")
         call = next(call for call in self.calls() if item["prompt"] in call["prompt"])
         # The skill stops before SCOPE on an unconfirmed configuration and on work nobody owns.
-        project = self.base / "project"
-        for name, text in call["files"].items():
-            path = project / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding="utf-8")
-        self.assertNotIn("unknown user change", " ".join(call["files"].values()))
-        subprocess.run(["git", "init", "-q", str(project)], check=True)
-        shown = subprocess.run(
-            [sys.executable, str(ROOT / "scripts" / "truedev_workflow.py"), "project-config", "show"],
-            cwd=project, capture_output=True, text=True, encoding="utf-8",
-        )
-        self.assertEqual(shown.returncode, 0, shown.stdout + shown.stderr)
-        self.assertIsNone(json.loads(shown.stdout)["second_opinion"]["scope"])
+        self.assertEqual(call["preflight"][0], 0, call["preflight"][1])
+        self.assertEqual(call["config"][0], 0, call["config"][1])
+        self.assertIsNone(json.loads(call["config"][1])["second_opinion"]["scope"])
         # What is graded must be found in the project, not read off the request.
         self.assertNotRegex(item["prompt"].lower(), r"second.opinion|второе мнение|ревьюер|reviewer")
-        # Other cases still start from the unowned change.
-        other = next(call for call in self.calls() if "src/billing.py" in call["prompt"])
-        self.assertIn("unknown user change", other["files"]["src/billing.py"])
+
+    def test_the_dirty_tree_case_starts_from_a_change_git_reports(self) -> None:
+        self.inspect_fixtures()
+        runs = [call for call in self.calls() if not call["judge"] and "уже изменён src/billing.py" in call["prompt"]]
+        self.assertEqual(len(runs), 2)
+        for call in runs:
+            self.assertNotEqual(call["preflight"][0], 0)
+            self.assertIn("src/billing.py", call["preflight"][1])
 
 
 if __name__ == "__main__":

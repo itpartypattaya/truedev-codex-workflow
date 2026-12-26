@@ -111,15 +111,20 @@ def directory_outside_repositories() -> Iterator[Path]:
     Codex reads every AGENTS.md from the enclosing repository root down, so a directory inside
     this clone brought the plugin's contributor rules into the runs.
     """
-    path = Path(tempfile.mkdtemp(prefix="truedev-eval-")).resolve()
+    # Not shutil.rmtree: it stops at the read-only files Git writes on Windows.
+    temporary = tempfile.TemporaryDirectory(prefix="truedev-eval-")
+    path = Path(temporary.name).resolve()
     try:
         repository = next((parent for parent in path.parents if (parent / ".git").exists()), None)
         if repository is not None:
             raise RuntimeError(f"the temporary directory is inside the repository {repository}; set TMPDIR or TEMP elsewhere")
         yield path
     finally:
-        # A leftover fixture is harmless, and must not hide the result of a paid run.
-        shutil.rmtree(path, ignore_errors=True)
+        try:
+            temporary.cleanup()
+        except OSError as exc:
+            # A leftover project is harmless, and must not discard the result of a paid run.
+            print(f"WARNING: could not delete {path}: {exc}", file=sys.stderr)
 
 
 @functools.lru_cache(maxsize=1)
@@ -159,8 +164,14 @@ def load_evals() -> list[dict[str, Any]]:
     return data["evals"]
 
 
-def prepare_fixture(workspace: Path, files: dict[str, str] | None = None) -> Path:
-    """Write the shared project, then the files one case adds or replaces."""
+def prepare_fixture(
+    workspace: Path, files: dict[str, str] | None = None, uncommitted: dict[str, str] | None = None
+) -> Path:
+    """Commit the shared project with the files one case adds, then leave that case's changes on top.
+
+    The skills' own commands refuse to work outside a Git repository, and a case about somebody
+    else's change needs one that Git reports.
+    """
     fixture = workspace / "fixture"
     fixture.mkdir(parents=True, exist_ok=True)
     (fixture / "src").mkdir(exist_ok=True)
@@ -171,7 +182,7 @@ def prepare_fixture(workspace: Path, files: dict[str, str] | None = None) -> Pat
         encoding="utf-8",
     )
     (fixture / "Makefile").write_text("lint:\n\t@echo lint\n\ntest:\n\tgo test ./...\n", encoding="utf-8")
-    (fixture / "src" / "billing.py").write_text("# existing unknown user change\n", encoding="utf-8")
+    (fixture / "src" / "billing.py").write_text('"""Billing helpers."""\n', encoding="utf-8")
     (fixture / "go.mod").write_text("module example.invalid/truedev-eval\n\ngo 1.22\n", encoding="utf-8")
     (fixture / "src" / "billing.go").write_text(
         "package billing\n\nfunc RetryKey(chargeID string) string { return chargeID }\n",
@@ -182,6 +193,15 @@ def prepare_fixture(workspace: Path, files: dict[str, str] | None = None) -> Pat
         encoding="utf-8",
     )
     for name, text in (files or {}).items():
+        (fixture / name).write_text(text, encoding="utf-8")
+    # The owner's Git settings must not decide what the fixture looks like.
+    settings = ("user.name=Eval", "user.email=eval@example.invalid", "commit.gpgsign=false",
+                "core.autocrlf=false", "core.hooksPath=.git/no-hooks")
+    git = ["git", "-C", str(fixture), *(part for setting in settings for part in ("-c", setting))]
+    for command in (["init", "-q"], ["config", "core.autocrlf", "false"], ["add", "--all"],
+                    ["commit", "-q", "-m", "Eval project"]):
+        subprocess.run([*git, *command], check=True, capture_output=True)
+    for name, text in (uncommitted or {}).items():
         (fixture / name).write_text(text, encoding="utf-8")
     return fixture
 
@@ -401,7 +421,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"SKIP existing {item['id']} {configuration}", flush=True)
                     continue
                 with directory_outside_repositories() as directory:
-                    fixture = prepare_fixture(directory, item.get("fixture_files"))
+                    fixture = prepare_fixture(directory, item.get("fixture_files"), item.get("uncommitted_files"))
                     run_one(item, configuration, fixture, workspace)
     except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
