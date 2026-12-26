@@ -51,9 +51,10 @@ the evidence presented to the user.
 4. For data or schema work, document migration, compatibility, rollback, and immutable-data rules.
 5. Synchronize the Codex plan, finish PLAN, and ask the user to compact before implementation. The
    runner sets `awaiting_compact` and refuses every transition until it clears; the SessionStart hook
-   clears it after a real compact event. If the host never emits that event, or `status` reports that
-   this edition bundles no hooks, ask the user to compact and require their explicit confirmation
-   before `lifecycle skip-compact --user-confirmed`.
+   clears it after a real compact event, once the user has trusted it. If the host never emits that
+   event, the hooks are not trusted, or `status` reports that this edition bundles no hooks, ask the
+   user to compact and require their explicit confirmation before
+   `lifecycle skip-compact --user-confirmed`.
 
 ## COMPONENTS — user gate
 

@@ -83,8 +83,9 @@ the user's repository.
 - **compact event unavailable:** explain the missing host evidence and use
   `skip-compact --user-confirmed` only after the user explicitly accepts bypassing that checkpoint.
   Never run it on your own initiative to get past a block; `status` prints the bypass afterwards.
-  When `status` reports that this edition bundles no hooks, nothing observes compaction: ask the
-  user to compact the task, and run `skip-compact --user-confirmed` once they confirm it is done.
+  When `status` reports that this edition bundles no hooks, or the user has not trusted them, nothing
+  observes compaction: ask the user to compact the task, and run `skip-compact --user-confirmed` once
+  they confirm it is done and the checkpoint is still open.
 
 If a runner command fails, report the error once. Do not retry by weakening validation or editing the
 state file manually.
@@ -171,7 +172,8 @@ python3 <RUNNER> lifecycle archive
 Before `gate`, finish the work and present the evidence the user needs to decide. After `gate`, stop
 mutating the repository until approval: the runner fingerprints the working tree when the gate
 opens and refuses an approval of evidence that has moved since, whether or not hooks are installed.
-`status` names the enforcement in effect on its `enforcement:` line. A vague “continue” does not approve a named gate when the
+The `enforcement:` line of `status` cannot tell whether the user has trusted the bundled hooks, so do
+not present it as proof that hooks are blocking. A vague “continue” does not approve a named gate when the
 decision or consequences are unclear.
 
 `next_action` in `status` is a complete command. Run it only when the condition on the

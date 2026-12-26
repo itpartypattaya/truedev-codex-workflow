@@ -31,7 +31,8 @@ The plugin ships in two editions. The full edition, installed from the GitHub ma
 the hooks described above. The directory edition, built for the ChatGPT Plugins Directory but not
 listed there, bundles no hooks, because the directory does not accept lifecycle hooks; nothing there
 stops a tool call while a gate is open. Both editions run the gate integrity check below, and `lifecycle status`
-reports which enforcement is in effect.
+reports which edition is installed. It cannot tell whether Codex runs the bundled hooks: Codex skips
+them until the user trusts them in `/hooks`, and again after an update, and a skipped hook blocks nothing.
 
 When a gate opens, the runner records `HEAD` and a Git tree id of every non-ignored file, hashed
 through a temporary copy of the index. The copy's assume-unchanged and skip-worktree bits are

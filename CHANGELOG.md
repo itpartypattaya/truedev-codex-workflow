@@ -6,6 +6,20 @@ versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- The `enforcement:` line of `status` no longer says that hooks are in force because the plugin bundles
+  them. Codex skips a hook until the user trusts it in `/hooks`, and again after an update, and the
+  runner cannot see that decision. The line now says so. The READMEs, `SECURITY.md`, and the lifecycle
+  skill no longer present it as proof.
+- At the compact checkpoint `next_action_when` and the refusal no longer promise that compacting clears
+  it by itself. With untrusted hooks nothing observes the compaction, so both now say when the user may
+  release the checkpoint with `skip-compact`.
+
+### Documentation
+- Both READMEs say what to do when the hooks show `Failed`: Codex can drop the approval of a plugin
+  installed from a Git marketplace each time it starts, and installing the release ZIP from a local
+  directory avoids it.
+
 ## [1.3.1] — 2026-12-27
 
 ### Fixed

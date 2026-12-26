@@ -45,11 +45,12 @@ stops a change at the moment it is made.
 | Skills and runner | Yes | Yes, with the runner copied into each skill |
 | Gate integrity check | Yes | Yes |
 | Codex hooks | Yes — changes are refused as they happen | No — the directory does not accept lifecycle hooks yet |
-| Compact checkpoint | Cleared by the host's compact event | You compact, then confirm with `skip-compact --user-confirmed` |
+| Compact checkpoint | Cleared by the host's compact event, once the hooks are trusted | You compact, then confirm with `skip-compact --user-confirmed` |
 | Update notice | At session start | None |
 
-Both are built from this repository by `scripts/package_plugin.py`. `lifecycle status` names the
-edition in effect on its `enforcement:` line, so you never have to guess which guard is running.
+Both are built from this repository by `scripts/package_plugin.py`. The `enforcement:` line of
+`lifecycle status` tells you which edition is installed. It cannot see whether you have trusted the
+hooks: check that in `/hooks`, again after every update.
 
 ## Install
 
@@ -60,6 +61,35 @@ codex plugin add truedev-workflow@truedev-workflow
 
 Start a new Codex task afterwards so the skills and hooks load. Open `/hooks` in the Codex CLI to
 review the bundled hooks and trust them.
+
+### If the hooks show `Failed`
+
+Codex reinstalls a plugin from a Git marketplace when it starts and can then drop the hook approval,
+even though the plugin has not changed:
+[Codex issue #56793](https://github.com/openai/codex/issues/56793). The hooks show `Failed`, and an
+open gate no longer blocks changes. Installing from a local directory avoids it:
+
+1. Download the ZIP of the [latest release](https://github.com/itpartypattaya/truedev-codex-workflow/releases/latest),
+   compare its SHA-256 with the one in the release notes, and extract it to a permanent directory.
+2. Open [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json), switch the page to the
+   tag of that release, and save the raw file under the same path inside the directory.
+3. If the TrueDev marketplace is already configured, run
+   `codex plugin marketplace remove truedev-workflow` first. Then run:
+
+   ```text
+   codex plugin marketplace add "<absolute-path-to-extracted-directory>"
+   codex plugin add truedev-workflow@truedev-workflow
+   ```
+
+4. Start a new Codex task and trust the hooks in `/hooks`. Restart Codex and check that they are
+   still trusted.
+
+To update, repeat these steps with the new ZIP. There is no Git clone to compare with in this setup, so
+the default [update notice](#updates) stays silent: set `TRUEDEV_UPDATE_CHECK=network` or watch the
+releases. The `marketplace upgrade` command that the notice names is for Git marketplaces only and does
+not update this install.
+
+### Working on the plugin
 
 To work on the plugin itself, point the marketplace at your checkout:
 
@@ -109,8 +139,8 @@ runner owns the state file, and the hooks check the current gate before every to
 After PLAN the lifecycle asks you to compact the Codex session, because the plan is long and the
 implementation should not carry it. Compacting clears that gate and hands the next session a short
 summary — the workflow name, the current step, its status, and the slice file. Your task text and
-raw state never make it into that summary. If your Codex build does not emit a compact event, or
-you installed the directory edition, which has no hook to observe it, compact the session yourself
+raw state never make it into that summary. If your Codex build does not emit a compact event,
+you have not trusted the hooks, or you installed the directory edition, which has no hook to observe it, compact the session yourself
 and release the gate with `lifecycle skip-compact --user-confirmed`. Until it is released the runner
 refuses every transition.
 
