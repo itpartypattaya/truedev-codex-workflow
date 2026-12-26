@@ -40,10 +40,10 @@ apply, and whether to keep the existing submission or send a new version.
 Only once OpenAI confirms eligibility:
 
 1. Recheck the requirements above and update this document.
-2. Bump the version. `main` holds security fixes that 1.2.1 does not; see `CHANGELOG.md`.
-3. Rerun the evals on the release code. The published evidence predates those changes, so
-   `validate_release.py --require-current-evidence` fails. The run is paid: get the owner's approval.
-   Commit the new evidence, then tag the release.
+2. Submit 1.3.0 or later. It holds security fixes that 1.2.1 does not; see `CHANGELOG.md`.
+3. Run `validate_release.py --require-current-evidence`. The published evidence covers 1.3.0; the check
+   fails once anything the evals depend on has changed. Then bump the version, rerun the evals on the
+   release code, commit the new evidence, and tag the release. The run is paid: get the owner's approval.
 4. Follow [Build and verify](#build-and-verify) and [Publisher-owned steps](#publisher-owned-steps).
 
 ## Why a separate edition
