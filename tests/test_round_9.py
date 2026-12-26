@@ -267,6 +267,34 @@ class ProjectConfigTests(WorkflowFixture):
         self.assertEqual(code, 2)
         self.assertIn("test_setup must be", error)
 
+    def test_the_documented_config_loads_on_every_supported_python(self) -> None:
+        # datetime.fromisoformat reads the "Z" of this example only from Python 3.11 on.
+        guide = (ROOT / "skills" / "lifecycle" / "references" / "project-config.md").read_text(encoding="utf-8")
+        example = guide.split("```json\n", 1)[1].split("```", 1)[0]
+        self.assertRegex(example, r'"adopted_at": "[^"]+Z"')
+        (self.root / "truedev.project.json").write_text(example, encoding="utf-8")
+        value = workflow.load_project_config(self.root)
+        self.assertEqual(value["commands"]["test"], "npm test")
+
+    def test_only_a_utc_timestamp_is_accepted(self) -> None:
+        path = self.root / "truedev.project.json"
+        commands = {"build": None, "lint": None, "test": "pytest", "e2e": None}
+        for value, valid in (
+            ("2026-09-02T05:00:00Z", True),
+            ("2026-09-02T05:00:00+00:00", True),
+            ("2026-09-02T05:00:00", False),
+            ("2026-09-02T05:00:00+07:00", False),
+            ("2026-09-02T05:00:00+00:00Z", False),
+            ("Z", False),
+        ):
+            with self.subTest(value=value):
+                path.write_text(json.dumps({"commands": commands, "adopted_at": value}), encoding="utf-8")
+                if valid:
+                    self.assertEqual(workflow.load_project_config(self.root)["adopted_at"], value)
+                else:
+                    with self.assertRaisesRegex(workflow.WorkflowError, "adopted_at must be an ISO-8601"):
+                        workflow.load_project_config(self.root)
+
     def test_config_file_is_not_treated_as_a_secret(self) -> None:
         self.assertFalse(workflow.is_sensitive_path(workflow.PROJECT_CONFIG_FILE))
 

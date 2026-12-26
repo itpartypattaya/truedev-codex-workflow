@@ -542,8 +542,10 @@ def _validate_text(value: Any, field: str, *, maximum: int = 5000, allow_empty: 
 
 def _validate_timestamp(value: Any, field: str) -> str:
     text = _validate_text(value, field, maximum=64)
+    # fromisoformat reads a trailing "Z" only from Python 3.11 on.
+    readable = text[:-1] + "+00:00" if text.endswith("Z") else text
     try:
-        parsed = dt.datetime.fromisoformat(text)
+        parsed = dt.datetime.fromisoformat(readable)
     except ValueError as exc:
         raise WorkflowError(f"{field} must be an ISO-8601 timestamp") from exc
     if parsed.tzinfo is None or parsed.utcoffset() != dt.timedelta(0):
