@@ -180,13 +180,26 @@ class EditionTests(WorkflowFixture):
     def test_repository_runner_ships_beside_its_hooks(self) -> None:
         self.assertTrue(workflow.hooks_bundled())
 
-    def test_status_names_the_enforcement_actually_installed(self) -> None:
-        self.cli("lifecycle", "start", "--task", "t", "--base", "main")
+    def enforcement(self) -> str:
         _, status, _ = self.cli("lifecycle", "status")
-        self.assertIn("enforcement: hooks + integrity check", status)
+        lines = [line for line in status.splitlines() if line.startswith("enforcement: ")]
+        self.assertEqual(len(lines), 1, status)
+        return lines[0]
+
+    def test_status_does_not_claim_that_bundled_hooks_are_running(self) -> None:
+        # Codex skips a hook until the user trusts it, and again after every update. The
+        # runner cannot see that, so a bundled hooks.json is no proof that anything blocks.
+        self.cli("lifecycle", "start", "--task", "t", "--base", "main")
+        line = self.enforcement()
+        self.assertTrue(line.startswith("enforcement: integrity check;"), line)
+        self.assertIn("only after you trust them in /hooks", line)
+        self.assertIn("not checked here", line)
+
+    def test_status_says_when_the_edition_bundles_no_hooks(self) -> None:
+        self.cli("lifecycle", "start", "--task", "t", "--base", "main")
         with mock.patch.object(workflow, "hooks_bundled", return_value=False):
-            _, status, _ = self.cli("lifecycle", "status")
-        self.assertIn("enforcement: integrity check (this edition bundles no hooks)", status)
+            line = self.enforcement()
+        self.assertEqual(line, "enforcement: integrity check (this edition bundles no hooks)")
 
     def test_compact_checkpoint_is_the_normal_path_without_hooks(self) -> None:
         self.cli("lifecycle", "start", "--task", "t", "--base", "main")

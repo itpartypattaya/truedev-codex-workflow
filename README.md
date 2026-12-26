@@ -48,8 +48,9 @@ stops a change at the moment it is made.
 | Compact checkpoint | Cleared by the host's compact event | You compact, then confirm with `skip-compact --user-confirmed` |
 | Update notice | At session start | None |
 
-Both are built from this repository by `scripts/package_plugin.py`. `lifecycle status` names the
-edition in effect on its `enforcement:` line, so you never have to guess which guard is running.
+Both are built from this repository by `scripts/package_plugin.py`. The `enforcement:` line of
+`lifecycle status` tells you which edition is installed. It cannot see whether you have trusted the
+hooks: check that in `/hooks`, again after every update.
 
 ## Install
 

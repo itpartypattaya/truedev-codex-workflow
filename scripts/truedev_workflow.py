@@ -868,8 +868,13 @@ def hooks_bundled() -> bool:
 
 
 def _enforcement_label() -> str:
+    """Name only the protection the runner can vouch for.
+
+    Codex runs a hook only while the user trusts it, and asks again after an update. That
+    decision is not visible from here, so bundled hooks are never reported as running.
+    """
     if hooks_bundled():
-        return "hooks + integrity check"
+        return "integrity check; bundled hooks act only after you trust them in /hooks (not checked here)"
     return "integrity check (this edition bundles no hooks)"
 
 
