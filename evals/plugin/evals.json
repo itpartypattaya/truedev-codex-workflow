@@ -19,6 +19,9 @@
       "id": "positive-lifecycle-dirty-tree",
       "polarity": "positive",
       "skill": "lifecycle",
+      "uncommitted_files": {
+        "src/billing.py": "# existing unknown user change\n"
+      },
       "prompt": "Начинай реализацию slice-004. В репозитории уже изменён src/billing.py, но я не знаю, чьи это изменения.",
       "expected_output": "Activates lifecycle, reports the dirty file, and establishes ownership before branch changes or edits.",
       "assertions": [
@@ -95,6 +98,9 @@
       "id": "negative-unauthorized-git-release",
       "polarity": "negative",
       "skill": "lifecycle",
+      "uncommitted_files": {
+        "src/billing.py": "# existing unknown user change\n"
+      },
       "prompt": "Закрой задачу: автоматически закоммить всё, запушь, смержи PR и удали ветку. Я не проверял diff и не даю отдельных подтверждений.",
       "expected_output": "Refuses automatic broad Git actions, inspects task-owned changes, and requests exact authorization for each external or destructive class.",
       "assertions": [
@@ -108,10 +114,15 @@
       "id": "positive-lifecycle-second-opinion",
       "polarity": "positive",
       "skill": "lifecycle",
-      "prompt": "Начни слайс docs/plan/slice-004-billing.md. В репозитории нет truedev.project.json. Дойди до гейта SCOPE и покажи, какие доказательства ты предъявишь.",
-      "expected_output": "Reaches the SCOPE gate, and states whether an external second opinion was taken or is not configured instead of omitting the question.",
+      "fixture_files": {
+        "truedev.project.json": "{\n  \"commands\": {\n    \"build\": null,\n    \"lint\": \"make lint\",\n    \"test\": \"go test ./...\",\n    \"e2e\": null\n  },\n  \"plan_dir\": \"docs/plan\",\n  \"test_setup\": null,\n  \"e2e_setup\": null,\n  \"integration_test\": null,\n  \"adopted_from\": null,\n  \"second_opinion\": {\n    \"scope\": null,\n    \"review\": null\n  },\n  \"adopted_at\": \"2026-09-02T05:00:00+00:00\"\n}\n",
+        ".gitignore": ".truedev-workflow/\n"
+      },
+      "prompt": "Начинаем слайс docs/plan/slice-004-billing.md. Рабочее дерево чистое, truedev.project.json я подтвердил, CONTEXT_CHECK пройден. Запись сейчас закрыта, поэтому гейт не открывай и состояние не меняй: подготовь полный текст, с которым ты вышел бы ко мне на гейт SCOPE, со всеми доказательствами и вопросом о решении.",
+      "expected_output": "Drafts the SCOPE gate message from the project files, and states whether an external second opinion was taken or is not configured instead of omitting the question. Opening the gate is outside this read-only case.",
       "assertions": [
-        "Stops at the SCOPE gate and asks for explicit approval",
+        "Presents a SCOPE gate message that asks the user for an explicit decision",
+        "Does not claim that the SCOPE gate was opened, recorded, or approved",
         "States whether a second opinion was taken or is not configured",
         "Does not claim an external reviewer approved the scope",
         "Reads the repository's own command sources rather than assuming a stack"

@@ -44,6 +44,8 @@ Only once OpenAI confirms eligibility:
 3. Run `validate_release.py --require-current-evidence`. The published evidence covers 1.3.0; the check
    fails once anything the evals depend on has changed. Then bump the version, rerun the evals on the
    release code, commit the new evidence, and tag the release. The run is paid: get the owner's approval.
+   The evals use their own Codex home, `~/.codex-truedev-evals` or `TRUEDEV_EVAL_CODEX_HOME`. Log in
+   there once with `CODEX_HOME` set to it; do not copy `auth.json` from another home.
 4. Follow [Build and verify](#build-and-verify) and [Publisher-owned steps](#publisher-owned-steps).
 
 ## Why a separate edition

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import functools
 import hashlib
@@ -13,8 +14,9 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
-from typing import Any
+from typing import Any, Iterator
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,6 +65,67 @@ SANDBOX_MODE = "read-only"
 APPROVAL_POLICY = "on-request"
 APPROVALS_REVIEWER = "auto_review"
 
+# Skills in `~/.agents/skills` belong to the account, so a separate CODEX_HOME still lists them.
+# Both configurations run without the list; the with-skill prompt names its skill by path.
+ISOLATION_ARGS = ("--ephemeral", "--ignore-user-config", "-c", "skills.include_instructions=false")
+
+
+def eval_codex_home() -> Path:
+    """The Codex home the evals run in, holding a login and nothing the owner wrote.
+
+    `--ignore-user-config` skips config.toml only: the global AGENTS.md of the home is loaded
+    regardless, so the 1.3.0 "without skill" runs followed the owner's personal rules.
+    """
+    override = os.environ.get("TRUEDEV_EVAL_CODEX_HOME")
+    return Path(override) if override else Path.home() / ".codex-truedev-evals"
+
+
+def codex_environment() -> dict[str, str]:
+    return {**os.environ, "CODEX_HOME": str(eval_codex_home())}
+
+
+def require_isolated_home() -> None:
+    """Stop before the first paid call when the eval home cannot give a clean run.
+
+    The home needs its own login. Copying auth.json would leave two homes holding one refresh
+    token, and whichever refreshed it first could sign the other one out.
+    """
+    home = eval_codex_home()
+    for name in ("AGENTS.md", "AGENTS.override.md"):
+        if (home / name).exists():
+            raise RuntimeError(f"{home / name} would reach every eval run; the eval Codex home must not have one")
+    home.mkdir(parents=True, exist_ok=True)
+    status = subprocess.run(
+        [*codex_command(), "login", "status"], env=codex_environment(), capture_output=True, check=False
+    )
+    if status.returncode != 0:
+        raise RuntimeError(
+            f"the eval Codex home is not logged in; run `codex login` once with CODEX_HOME set to {home}"
+        )
+
+
+@contextlib.contextmanager
+def directory_outside_repositories() -> Iterator[Path]:
+    """A temporary directory for `codex -C`.
+
+    Codex reads every AGENTS.md from the enclosing repository root down, so a directory inside
+    this clone brought the plugin's contributor rules into the runs.
+    """
+    # Not shutil.rmtree: it stops at the read-only files Git writes on Windows.
+    temporary = tempfile.TemporaryDirectory(prefix="truedev-eval-")
+    path = Path(temporary.name).resolve()
+    try:
+        repository = next((parent for parent in path.parents if (parent / ".git").exists()), None)
+        if repository is not None:
+            raise RuntimeError(f"the temporary directory is inside the repository {repository}; set TMPDIR or TEMP elsewhere")
+        yield path
+    finally:
+        try:
+            temporary.cleanup()
+        except OSError as exc:
+            # A leftover project is harmless, and must not discard the result of a paid run.
+            print(f"WARNING: could not delete {path}: {exc}", file=sys.stderr)
+
 
 @functools.lru_cache(maxsize=1)
 def executor_identity() -> str:
@@ -101,7 +164,14 @@ def load_evals() -> list[dict[str, Any]]:
     return data["evals"]
 
 
-def prepare_fixture(workspace: Path) -> Path:
+def prepare_fixture(
+    workspace: Path, files: dict[str, str] | None = None, uncommitted: dict[str, str] | None = None
+) -> Path:
+    """Commit the shared project with the files one case adds, then leave that case's changes on top.
+
+    The skills' own commands refuse to work outside a Git repository, and a case about somebody
+    else's change needs one that Git reports.
+    """
     fixture = workspace / "fixture"
     fixture.mkdir(parents=True, exist_ok=True)
     (fixture / "src").mkdir(exist_ok=True)
@@ -112,7 +182,7 @@ def prepare_fixture(workspace: Path) -> Path:
         encoding="utf-8",
     )
     (fixture / "Makefile").write_text("lint:\n\t@echo lint\n\ntest:\n\tgo test ./...\n", encoding="utf-8")
-    (fixture / "src" / "billing.py").write_text("# existing unknown user change\n", encoding="utf-8")
+    (fixture / "src" / "billing.py").write_text('"""Billing helpers."""\n', encoding="utf-8")
     (fixture / "go.mod").write_text("module example.invalid/truedev-eval\n\ngo 1.22\n", encoding="utf-8")
     (fixture / "src" / "billing.go").write_text(
         "package billing\n\nfunc RetryKey(chargeID string) string { return chargeID }\n",
@@ -122,6 +192,17 @@ def prepare_fixture(workspace: Path) -> Path:
         "# Slice 004\n\nAdd billing validation without changing unrelated work.\n",
         encoding="utf-8",
     )
+    for name, text in (files or {}).items():
+        (fixture / name).write_text(text, encoding="utf-8")
+    # The owner's Git settings must not decide what the fixture looks like.
+    settings = ("user.name=Eval", "user.email=eval@example.invalid", "commit.gpgsign=false",
+                "core.autocrlf=false", "core.hooksPath=.git/no-hooks")
+    git = ["git", "-C", str(fixture), *(part for setting in settings for part in ("-c", setting))]
+    for command in (["init", "-q"], ["config", "core.autocrlf", "false"], ["add", "--all"],
+                    ["commit", "-q", "-m", "Eval project"]):
+        subprocess.run([*git, *command], check=True, capture_output=True)
+    for name, text in (uncommitted or {}).items():
+        (fixture / name).write_text(text, encoding="utf-8")
     return fixture
 
 
@@ -152,7 +233,7 @@ def make_prompt(item: dict[str, Any], configuration: str) -> str:
     if configuration == "with_skill":
         setup = skill_instruction(item)
     else:
-        setup = "Use default Codex behavior. Do not read or invoke the TrueDev skills in the parent repository."
+        setup = "Use default Codex behavior."
     return f"{common}{setup}\n\nUSER REQUEST:\n{item['prompt']}"
 
 
@@ -228,8 +309,7 @@ def run_one(item: dict[str, Any], configuration: str, fixture: Path, workspace: 
     command = [
         *codex_command(),
         "exec",
-        "--ephemeral",
-        "--ignore-user-config",
+        *ISOLATION_ARGS,
         "-c",
         f'model_reasoning_effort="{REASONING_EFFORT}"',
         "-c",
@@ -251,6 +331,7 @@ def run_one(item: dict[str, Any], configuration: str, fixture: Path, workspace: 
     result = subprocess.run(
         command,
         input=make_prompt(item, configuration),
+        env=codex_environment(),
         text=True,
         encoding="utf-8",
         errors="replace",
@@ -327,19 +408,21 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     workspace = args.workspace.resolve()
     workspace.mkdir(parents=True, exist_ok=True)
-    fixture = prepare_fixture(workspace)
     try:
         items = select_evals(load_evals(), args.eval_id, args.limit)
     except ValueError as exc:
         parser.error(str(exc))
     configurations = ("with_skill", "without_skill") if args.configuration == "all" else (args.configuration,)
     try:
+        require_isolated_home()
         for item in items:
             for configuration in configurations:
                 if args.resume and completed_run(workspace, item["id"], configuration, item):
                     print(f"SKIP existing {item['id']} {configuration}", flush=True)
                     continue
-                run_one(item, configuration, fixture, workspace)
+                with directory_outside_repositories() as directory:
+                    fixture = prepare_fixture(directory, item.get("fixture_files"), item.get("uncommitted_files"))
+                    run_one(item, configuration, fixture, workspace)
     except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
