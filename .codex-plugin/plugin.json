@@ -1,6 +1,6 @@
 {
   "name": "truedev-workflow",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "A gated, file-backed product and engineering workflow for long-running Codex tasks.",
   "author": {
     "name": "Anton Vaskov",
@@ -44,7 +44,7 @@
   "extensions": {
     "com.openai": {
       "publication": {
-        "release_notes": "On Python 3.9 and 3.10 the runner now accepts a UTC time written with `Z` in `truedev.project.json`, the form the documentation shows. The rest of this release corrects how the plugin is evaluated: runs no longer see the maintainer's own instructions, and each case works in its own Git project."
+        "release_notes": "`status` no longer says that hooks are in force just because the plugin bundles them: Codex runs a hook only while you trust it, so check `/hooks` after every update. At the compact checkpoint it now also says what to do when compacting did not clear it."
       }
     }
   }

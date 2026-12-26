@@ -6,6 +6,8 @@ versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.2] — 2026-12-27
+
 ### Fixed
 - The `enforcement:` line of `status` no longer says that hooks are in force because the plugin bundles
   them. Codex skips a hook until the user trusts it in `/hooks`, and again after an update, and the
