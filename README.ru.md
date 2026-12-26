@@ -375,11 +375,10 @@ python scripts/package_plugin.py --edition directory
 
 Чек-лист издателя, пять положительных и три отрицательных сценария ревью, текст листинга и шаги,
 которые может выполнить только владелец аккаунта, собраны в
-[`docs/public-submission.md`](docs/public-submission.md). Бенчмарк и автономный просмотрщик
-доказательств — в [`evals/results/benchmark.md`](evals/results/benchmark.md) и
-[`evals/results/review.html`](evals/results/review.html): по одному прогону на сценарий, это
-сравнение поведения, а не статистическое доказательство, снятое с того самого коммита, который
-оно описывает. Поддержка — через
+[`docs/public-submission.md`](docs/public-submission.md). Бенчмарк — в
+[`evals/results/benchmark.md`](evals/results/benchmark.md), ответы и оценки в JSON лежат рядом: по
+одному прогону на сценарий, это сравнение поведения, а не статистическое доказательство, снятое с
+того самого коммита, который оно описывает. Поддержка — через
 [`SUPPORT.md`](SUPPORT.md) и GitHub Issues.
 
 ## Лицензия

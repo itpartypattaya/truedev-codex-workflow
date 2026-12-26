@@ -376,10 +376,10 @@ has moved on from the last eval run.
 
 The publisher checklist, five positive and three negative review cases, the listing copy, and the
 steps only the account owner can perform are in
-[`docs/public-submission.md`](docs/public-submission.md). The benchmark and a standalone evidence
-viewer are in [`evals/results/benchmark.md`](evals/results/benchmark.md) and
-[`evals/results/review.html`](evals/results/review.html) — one run per case, a behavioral comparison
-rather than a statistical claim, produced from the exact commit they describe. Support goes through [`SUPPORT.md`](SUPPORT.md) and GitHub Issues.
+[`docs/public-submission.md`](docs/public-submission.md). The benchmark is in
+[`evals/results/benchmark.md`](evals/results/benchmark.md), with the responses and grades in JSON
+beside it — one run per case, a behavioral comparison rather than a statistical claim, produced from
+the exact commit it describes. Support goes through [`SUPPORT.md`](SUPPORT.md) and GitHub Issues.
 
 ## License
 
