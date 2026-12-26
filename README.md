@@ -45,7 +45,7 @@ stops a change at the moment it is made.
 | Skills and runner | Yes | Yes, with the runner copied into each skill |
 | Gate integrity check | Yes | Yes |
 | Codex hooks | Yes — changes are refused as they happen | No — the directory does not accept lifecycle hooks yet |
-| Compact checkpoint | Cleared by the host's compact event | You compact, then confirm with `skip-compact --user-confirmed` |
+| Compact checkpoint | Cleared by the host's compact event, once the hooks are trusted | You compact, then confirm with `skip-compact --user-confirmed` |
 | Update notice | At session start | None |
 
 Both are built from this repository by `scripts/package_plugin.py`. The `enforcement:` line of
