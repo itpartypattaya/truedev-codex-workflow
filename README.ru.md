@@ -62,6 +62,34 @@ codex plugin add truedev-workflow@truedev-workflow
 После установки начните новую задачу Codex, чтобы скиллы и хуки загрузились. Откройте `/hooks` в
 Codex CLI, посмотрите, что за хуки приехали, и подтвердите доверие.
 
+### Если хуки показывают `Failed`
+
+Плагин из Git-маркетплейса Codex переустанавливает при запуске и может после этого отозвать доверие к
+хукам, хотя сам плагин не менялся:
+[ошибка Codex #63133](https://github.com/openai/codex/issues/63133). Хуки показывают `Failed`, и
+открытый гейт больше не блокирует изменения. Установка из локальной папки этого избегает:
+
+1. Скачайте ZIP [последнего релиза](https://github.com/itpartypattaya/truedev-codex-workflow/releases/latest),
+   сверьте SHA-256 с указанным в описании релиза и распакуйте архив в постоянную папку.
+2. Возьмите [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json) из тега этого
+   релиза и сохраните внутри папки по такому же пути.
+3. Если маркетплейс TrueDev уже подключён, сначала выполните
+   `codex plugin marketplace remove truedev-workflow`. Затем:
+
+   ```text
+   codex plugin marketplace add "<absolute-path-to-extracted-directory>"
+   codex plugin add truedev-workflow@truedev-workflow
+   ```
+
+4. Начните новую задачу Codex и подтвердите доверие к хукам в `/hooks`. Перезапустите Codex и
+   проверьте, что доверие сохранилось.
+
+Чтобы обновиться, повторите эти шаги с новым ZIP. Клона Git, с которым можно сравнить версию, при такой
+установке нет, поэтому [уведомление об обновлении](#обновления) по умолчанию молчит: задайте
+`TRUEDEV_UPDATE_CHECK=network` или следите за релизами.
+
+### Доработка плагина
+
 Чтобы дорабатывать сам плагин, укажите marketplace на свой checkout:
 
 ```text

@@ -62,6 +62,34 @@ codex plugin add truedev-workflow@truedev-workflow
 Start a new Codex task afterwards so the skills and hooks load. Open `/hooks` in the Codex CLI to
 review the bundled hooks and trust them.
 
+### If the hooks show `Failed`
+
+Codex reinstalls a plugin from a Git marketplace when it starts and can then drop the hook approval,
+even though the plugin has not changed:
+[Codex issue #63133](https://github.com/openai/codex/issues/63133). The hooks show `Failed`, and an
+open gate no longer blocks changes. Installing from a local directory avoids it:
+
+1. Download the ZIP of the [latest release](https://github.com/itpartypattaya/truedev-codex-workflow/releases/latest),
+   compare its SHA-256 with the one in the release notes, and extract it to a permanent directory.
+2. Save [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json) from the tag of that
+   release under the same path inside the directory.
+3. If the TrueDev marketplace is already configured, run
+   `codex plugin marketplace remove truedev-workflow` first. Then run:
+
+   ```text
+   codex plugin marketplace add "<absolute-path-to-extracted-directory>"
+   codex plugin add truedev-workflow@truedev-workflow
+   ```
+
+4. Start a new Codex task and trust the hooks in `/hooks`. Restart Codex and check that they are
+   still trusted.
+
+To update, repeat these steps with the new ZIP. There is no Git clone to compare with in this setup, so
+the default [update notice](#updates) stays silent: set `TRUEDEV_UPDATE_CHECK=network` or watch the
+releases.
+
+### Working on the plugin
+
 To work on the plugin itself, point the marketplace at your checkout:
 
 ```text

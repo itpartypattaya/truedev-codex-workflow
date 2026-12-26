@@ -12,6 +12,11 @@ versioning follows [Semantic Versioning](https://semver.org/).
   runner cannot see that decision. The line now says so. The READMEs, `SECURITY.md`, and the lifecycle
   skill no longer present it as proof.
 
+### Documentation
+- Both READMEs say what to do when the hooks show `Failed`: Codex can drop the approval of a plugin
+  installed from a Git marketplace each time it starts, and installing the release ZIP from a local
+  directory avoids it.
+
 ## [1.3.1] — 2026-12-27
 
 ### Fixed
