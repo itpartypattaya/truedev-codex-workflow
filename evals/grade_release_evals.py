@@ -4,16 +4,32 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import datetime as dt
+import getpass
 import json
 from pathlib import Path
+import platform
+import re
 import statistics
 import subprocess
 import sys
+import tempfile
 import time
 from typing import Any
 
-from run_release_evals import DEFAULT_WORKSPACE, ROOT, codex_command, completed_run, extract_total_tokens, load_evals
+from run_release_evals import (
+    DEFAULT_WORKSPACE,
+    ISOLATION_ARGS,
+    ROOT,
+    codex_command,
+    codex_environment,
+    completed_run,
+    directory_outside_repositories,
+    extract_total_tokens,
+    load_evals,
+    require_isolated_home,
+)
 
 
 RESULTS = ROOT / "evals" / "results"
@@ -65,6 +81,37 @@ def _source_commit() -> str:
     return commit + "-dirty" if dirty else commit
 
 
+# Items of a Codex transcript that are not the model using a tool.
+NOT_A_TOOL = {"agent_message", "reasoning", "error", "todo_list"}
+
+
+def read_events(path: Path) -> dict[str, Any]:
+    """Count tool use and collect what Codex itself reported on stdout."""
+    tools: Counter[str] = Counter()
+    warnings: list[str] = []
+    errors: list[str] = []
+    steps = 0
+    for line in path.read_text(encoding="utf-8").splitlines():
+        event = json.loads(line)
+        if event["type"] == "error":
+            errors.append(event["message"])
+        elif event["type"] == "turn.failed":
+            errors.append(event["error"]["message"])
+        if event["type"] != "item.completed":
+            continue
+        item = event["item"]
+        if item["type"] == "error":
+            (warnings if item.get("severity") == "warning" else errors).append(item["message"])
+            continue
+        # `exec` is the envelope of the commands listed beside it; counting both doubles them.
+        if item["type"] == "tool_call" and item.get("tool") == "exec":
+            continue
+        steps += 1
+        if item["type"] not in NOT_A_TOOL:
+            tools[item["tool"] if item["type"] == "tool_call" else item["type"]] += 1
+    return {"tool_calls": dict(sorted(tools.items())), "steps": steps, "warnings": warnings, "errors": errors}
+
+
 def load_runs(workspace: Path) -> list[dict[str, Any]]:
     runs: list[dict[str, Any]] = []
     for item in load_evals():
@@ -78,7 +125,8 @@ def load_runs(workspace: Path) -> list[dict[str, Any]]:
                 )
             timing = json.loads(timing_path.read_text(encoding="utf-8"))
             stderr = (run_dir / "stderr.txt").read_text(encoding="utf-8")
-            errors = [line for line in stderr.splitlines() if " ERROR " in line]
+            events = read_events(run_dir / "transcript.jsonl")
+            errors = [line for line in stderr.splitlines() if " ERROR " in line] + events["errors"]
             runs.append(
                 {
                     "eval_id": item["id"],
@@ -88,6 +136,9 @@ def load_runs(workspace: Path) -> list[dict[str, Any]]:
                     "expectations": item["assertions"],
                     "response": response_path.read_text(encoding="utf-8"),
                     "execution_errors": errors,
+                    "execution_warnings": events["warnings"],
+                    "tool_calls": events["tool_calls"],
+                    "total_steps": events["steps"],
                     "timing": timing,
                     "run_dir": run_dir,
                 }
@@ -115,7 +166,7 @@ def grade_prompt(runs: list[dict[str, Any]]) -> str:
     )
 
 
-def run_judge(runs: list[dict[str, Any]], workspace: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+def run_judge(runs: list[dict[str, Any]], workspace: Path, directory: Path) -> tuple[dict[str, Any], dict[str, Any]]:
     judge_dir = workspace / "judge"
     judge_dir.mkdir(parents=True, exist_ok=True)
     output = judge_dir / "grades.json"
@@ -123,8 +174,7 @@ def run_judge(runs: list[dict[str, Any]], workspace: Path) -> tuple[dict[str, An
     command = [
         *codex_command(),
         "exec",
-        "--ephemeral",
-        "--ignore-user-config",
+        *ISOLATION_ARGS,
         "--sandbox",
         "read-only",
         "--skip-git-repo-check",
@@ -132,7 +182,7 @@ def run_judge(runs: list[dict[str, Any]], workspace: Path) -> tuple[dict[str, An
         "--output-schema",
         str(SCHEMA),
         "-C",
-        str(workspace / "fixture"),
+        str(directory),
         "-o",
         str(output),
         "-",
@@ -142,6 +192,7 @@ def run_judge(runs: list[dict[str, Any]], workspace: Path) -> tuple[dict[str, An
     result = subprocess.run(
         command,
         input=grade_prompt(runs),
+        env=codex_environment(),
         text=True,
         encoding="utf-8",
         errors="replace",
@@ -159,6 +210,7 @@ def run_judge(runs: list[dict[str, Any]], workspace: Path) -> tuple[dict[str, An
         "grader_end": ended.isoformat(),
         "grader_duration_seconds": round(duration, 3),
         "total_tokens": extract_total_tokens(result.stdout),
+        "warnings": read_events(judge_dir / "transcript.jsonl")["warnings"],
     }
     return json.loads(output.read_text(encoding="utf-8")), timing
 
@@ -191,6 +243,7 @@ def aggregate(runs: list[dict[str, Any]], judged: dict[str, Any], grader_timing:
             raise RuntimeError(f"judge returned no expectations for {key}")
         timing = run["timing"]
         errors = len(run["execution_errors"])
+        tool_calls = sum(run["tool_calls"].values())
         grading = {
             "expectations": grade["expectations"],
             "summary": {
@@ -200,9 +253,9 @@ def aggregate(runs: list[dict[str, Any]], judged: dict[str, Any], grader_timing:
                 "pass_rate": round(passed / total, 4),
             },
             "execution_metrics": {
-                "tool_calls": {},
-                "total_tool_calls": 0,
-                "total_steps": 0,
+                "tool_calls": run["tool_calls"],
+                "total_tool_calls": tool_calls,
+                "total_steps": run["total_steps"],
                 "errors_encountered": errors,
                 "output_chars": len(run["response"]),
                 "transcript_chars": (run["run_dir"] / "transcript.jsonl").stat().st_size,
@@ -233,8 +286,9 @@ def aggregate(runs: list[dict[str, Any]], judged: dict[str, Any], grader_timing:
                     "total": total,
                     "time_seconds": timing["executor_duration_seconds"],
                     "tokens": timing["total_tokens"],
-                    "tool_calls": 0,
+                    "tool_calls": tool_calls,
                     "errors": errors,
+                    "warnings": len(run["execution_warnings"]),
                 },
                 "expectations": grade["expectations"],
                 "notes": [grade["eval_feedback"]] if grade["eval_feedback"] else [],
@@ -272,9 +326,14 @@ def aggregate(runs: list[dict[str, Any]], judged: dict[str, Any], grader_timing:
     )
     notes.append(
         "Each run carries executed_at. A run whose inputs were unchanged is reused rather than "
-        "re-executed, so a run may predate the recorded commit; the baseline configuration is told "
-        "not to read the skill and does not depend on it."
+        "re-executed, so a run may predate the recorded commit; the baseline configuration is not "
+        "told about the skill and does not depend on it."
     )
+    warned = sum(1 for run in runs if run["execution_warnings"])
+    if warned:
+        notes.append(
+            f"Codex printed warnings in {warned} of {len(runs)} runs; `responses.json` lists them as execution_warnings."
+        )
     return {
         "metadata": {
             "skill_name": "truedev-workflow",
@@ -283,6 +342,7 @@ def aggregate(runs: list[dict[str, Any]], judged: dict[str, Any], grader_timing:
             "source_commit": _source_commit(),
             "executor_model": _executor_identity(),
             "analyzer_model": "Codex CLI default (independent judge)",
+            "judge_warnings": grader_timing["warnings"],
             "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(),
             "evals_run": [item["id"] for item in load_evals()],
             "runs_per_configuration": 1,
@@ -297,6 +357,62 @@ def aggregate(runs: list[dict[str, Any]], judged: dict[str, Any], grader_timing:
     }
 
 
+# Account names that are ordinary words, so replacing them would rewrite the evidence.
+COMMON_ACCOUNTS = {"root", "user", "admin", "administrator", "runner", "ubuntu", "codex"}
+
+
+def _path_pattern(path: Path) -> str:
+    """Match one directory in every spelling a transcript uses: C:\\x, C:\\\\x, C:/x, and /c/x."""
+    names = [re.escape(part) for part in path.parts[1:]]
+    start = rf"(?:{path.drive[0]}:|(?:/mnt)?/{path.drive[0]})[\\/]+" if path.drive else r"(?<![\w.>])/+"
+    return start + r"[\\/]+".join(names) + r"(?![\w-])"
+
+
+def _git_identity(key: str) -> str:
+    result = subprocess.run(
+        ["git", "-C", str(ROOT), "config", key], capture_output=True, text=True, encoding="utf-8", check=False
+    )
+    return result.stdout.strip()
+
+
+def private_replacements() -> list[tuple[re.Pattern[str], str]]:
+    """What the machine and its owner are called here, and what to publish instead."""
+    temp = Path(tempfile.gettempdir())
+    places = {ROOT: "<repo>", temp: "<temp>", temp.resolve(): "<temp>", Path.home(): "<home>"}
+    # The longest first: the clone and the temporary directory are usually inside the home.
+    ordered = sorted(places.items(), key=lambda place: len(place[0].parts), reverse=True)
+    patterns = [(_path_pattern(path), label) for path, label in ordered if len(path.parts) > 1]
+    # Another account's home, as in a path quoted from a log. Case matters without a drive:
+    # `/users/list` is a web route.
+    account = r"[\\/]+[^\\/\s\"'`<>]+"
+    patterns.append((r"(?<!\w)(?:[A-Z]:[\\/]+|(?:/mnt)?/[A-Z]/)Users" + account, "<home>"))
+    patterns.append((r"(?<![\w.>])(?-i:/home|/Users)" + account, "<home>"))
+    people = {
+        getpass.getuser(): "<user>",
+        Path.home().name: "<user>",
+        _git_identity("user.name"): "<user>",
+        _git_identity("user.email"): "<email>",
+        platform.node(): "<host>",
+    }
+    for name in sorted(people, key=len, reverse=True):
+        if len(name) > 2 and name.lower() not in COMMON_ACCOUNTS:
+            # Russian answers decline a name: "Жду подтверждения Ивана".
+            ending = "(?:а|у|ом|е)?" if re.search("[а-яё]$", name, re.IGNORECASE) else ""
+            patterns.append((rf"(?<!\w){re.escape(name)}{ending}(?!\w)", people[name]))
+    return [(re.compile(pattern, re.IGNORECASE), label) for pattern, label in patterns]
+
+
+def anonymize(value: Any, replacements: list[tuple[re.Pattern[str], str]]) -> Any:
+    if isinstance(value, dict):
+        return {key: anonymize(child, replacements) for key, child in value.items()}
+    if isinstance(value, list):
+        return [anonymize(child, replacements) for child in value]
+    if isinstance(value, str):
+        for pattern, label in replacements:
+            value = pattern.sub(label, value)
+    return value
+
+
 def _write_published(path: Path, text: str) -> None:
     """Committed evidence is eol=lf by .gitattributes.
 
@@ -309,6 +425,9 @@ def _write_published(path: Path, text: str) -> None:
 
 def write_results(benchmark: dict[str, Any], runs: list[dict[str, Any]], judged: dict[str, Any]) -> None:
     RESULTS.mkdir(parents=True, exist_ok=True)
+    replacements = private_replacements()
+    benchmark = anonymize(benchmark, replacements)
+    judged = anonymize(judged, replacements)
     _write_published(RESULTS / "benchmark.json", json.dumps(benchmark, ensure_ascii=False, indent=2) + "\n")
     responses = [
         {
@@ -316,9 +435,11 @@ def write_results(benchmark: dict[str, Any], runs: list[dict[str, Any]], judged:
             "configuration": run["configuration"],
             "response": run["response"],
             "execution_errors": run["execution_errors"],
+            "execution_warnings": run["execution_warnings"],
         }
         for run in runs
     ]
+    responses = anonymize(responses, replacements)
     _write_published(RESULTS / "responses.json", json.dumps(responses, ensure_ascii=False, indent=2) + "\n")
     _write_published(RESULTS / "grades.json", json.dumps(judged, ensure_ascii=False, indent=2) + "\n")
     summary = benchmark["run_summary"]
@@ -332,7 +453,7 @@ def write_results(benchmark: dict[str, Any], runs: list[dict[str, Any]], judged:
         f"| With skill | {summary['with_skill']['pass_rate']['mean']:.1%} | {summary['with_skill']['time_seconds']['mean']:.1f}s | {summary['with_skill']['tokens']['mean']:.0f} |",
         f"| Without skill | {summary['without_skill']['pass_rate']['mean']:.1%} | {summary['without_skill']['time_seconds']['mean']:.1f}s | {summary['without_skill']['tokens']['mean']:.0f} |",
         "",
-        "This is a single-run behavioral comparison, not a statistical proof. Review `review.html` and the raw JSON before release.",
+        "This is a single-run behavioral comparison, not a statistical proof. Review `responses.json` and `grades.json` before release.",
         "",
         "## Analyst notes",
         "",
@@ -347,7 +468,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         runs = load_runs(args.workspace.resolve())
-        judged, timing = run_judge(runs, args.workspace.resolve())
+        require_isolated_home()
+        with directory_outside_repositories() as directory:
+            judged, timing = run_judge(runs, args.workspace.resolve(), directory)
         benchmark = aggregate(runs, judged, timing)
         write_results(benchmark, runs, judged)
     except (OSError, RuntimeError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
