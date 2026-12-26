@@ -199,6 +199,17 @@ class EvalRunTests(unittest.TestCase):
         named = [call for call in self.calls() if not call["judge"] and "TrueDev" in call["prompt"]]
         self.assertEqual(len(named), len(CASES))
 
+    def test_the_judge_knows_the_conditions_every_run_was_given(self) -> None:
+        # The runs may not change anything or claim that a check ran. A judge that is not told so
+        # fails a correct answer because it only says what it would do.
+        self.publish()
+        calls = self.calls()
+        judge = next(call["prompt"] for call in calls if call["judge"])
+        conditions = {call["prompt"].split("\n\n")[0] for call in calls if not call["judge"]}
+        self.assertEqual(len(conditions), 1)
+        self.assertIn("Do not claim a command or check actually ran", *conditions)
+        self.assertIn(conditions.pop(), judge)
+
     def assert_refused(self, *expected: str) -> None:
         for main in (self.runner.main, self.grader.main):
             code, output = self.call(main)
