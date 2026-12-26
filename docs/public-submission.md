@@ -41,7 +41,7 @@ Only once OpenAI confirms eligibility:
 
 1. Recheck the requirements above and update this document.
 2. Submit 1.3.0 or later. It holds security fixes that 1.2.1 does not; see `CHANGELOG.md`.
-3. Run `validate_release.py --require-current-evidence`. The published evidence covers 1.3.0; the check
+3. Run `validate_release.py --require-current-evidence`. The published evidence covers 1.3.1; the check
    fails once anything the evals depend on has changed. Then bump the version, rerun the evals on the
    release code, commit the new evidence, and tag the release. The run is paid: get the owner's approval.
    The evals use their own Codex home, `~/.codex-truedev-evals` or `TRUEDEV_EVAL_CODEX_HOME`. Log in

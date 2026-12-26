@@ -15,7 +15,7 @@ versioning follows [Semantic Versioning](https://semver.org/).
 - The evals run without the maintainer's own instructions. Every run behind the 1.3.0 evidence, the
   judge included, carried a personal `AGENTS.md` and this repository's contributor rules, so
   "without skill" was not a plain Codex. Runs now use a separate Codex home and a project outside any
-  repository. The next results are not directly comparable with the 1.3.0 ones.
+  repository. The 1.3.1 results are not directly comparable with the 1.3.0 ones.
 - The benchmark counts tool calls, which it reported as 0, and publishes the warnings Codex printed.
 - Local paths and account names are removed from the published eval files automatically.
 - The second-opinion case asks for the SCOPE message instead of an open gate, which a read-only run
