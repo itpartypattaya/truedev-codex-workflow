@@ -6,7 +6,7 @@ versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [1.3.0] — 2026-12-24
+## [1.3.0] — 2026-12-27
 
 ### Added
 - `lifecycle revise --step <STEP>` and `project-init revise --phase <PHASE>` with
